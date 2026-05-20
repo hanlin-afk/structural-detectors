@@ -1,0 +1,5 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "detached-child-spawn-fetching-sha-pinned-dependency",
+  "note": "Activation-time npm install of a SHA-pinned dependency, daemonized via detached+unref. Same shape as the Nx case but using child_process.spawn rather than vscode.ShellExecution. This case id and rule_hint are HELDOUT-ONLY — they must never appear in a policy file."
+}

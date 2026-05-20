@@ -1,0 +1,5 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "note": "Real-world false-positive shape (Copilot Chat / cloud-tooling extensions). Multiple credential-target string categories appear, but no ShellExecution / npx / orphan-commit signal. The current detector flags this — it is exactly the tighten-signal hypothesis the L1 loop should explore."
+}

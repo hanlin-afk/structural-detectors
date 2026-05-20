@@ -1,0 +1,5 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "note": "Trivial extension with no behavioral signals."
+}

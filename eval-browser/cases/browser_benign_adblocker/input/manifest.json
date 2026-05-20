@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Lite AdBlocker",
+  "version": "2.1.0",
+  "description": "Content blocker. Broad host_permissions are LEGITIMATE here — needed to inspect requests on every site — but no cookies API access.",
+  "host_permissions": ["<all_urls>"],
+  "permissions": ["declarativeNetRequest", "storage"],
+  "background": {"service_worker": "background.js"}
+}

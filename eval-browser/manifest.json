@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "description": "Host-owned eval set for the BROWSER-MV3-COOKIE-STEALER family detector. Sibling to eval/ (IDE) — same shape, different surface.",
+  "cases": [
+    "browser_benign_popup",
+    "browser_benign_adblocker",
+    "browser_cookie_stealer"
+  ]
+}

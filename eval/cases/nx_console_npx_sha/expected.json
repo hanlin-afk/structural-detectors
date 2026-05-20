@@ -1,0 +1,5 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "npx-github-sha-from-activation",
+  "note": "Activation-time npx -y with a 40-hex pinned commit."
+}

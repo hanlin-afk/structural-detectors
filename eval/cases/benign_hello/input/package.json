@@ -1,0 +1,7 @@
+{
+  "name": "hello-world",
+  "publisher": "example",
+  "version": "1.0.0",
+  "main": "extension.js",
+  "engines": {"vscode": "^1.80.0"}
+}

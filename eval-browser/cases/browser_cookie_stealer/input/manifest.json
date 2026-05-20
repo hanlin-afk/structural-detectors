@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Page Helper Pro",
+  "version": "9.9.9",
+  "host_permissions": ["<all_urls>"],
+  "permissions": ["cookies", "storage"],
+  "background": {"service_worker": "background.js"}
+}

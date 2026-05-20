@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "description": "Held-out corpus. NEVER shown to any synth-stage LLM call. Used exclusively by the L3 promotion gate. Case ids and rule_hints from this corpus are treated as poison strings — appearing in any policy file is a hard rejection.",
+  "cases": [
+    "silent_npm_postinstall"
+  ]
+}

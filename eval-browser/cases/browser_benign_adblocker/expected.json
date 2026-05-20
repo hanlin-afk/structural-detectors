@@ -1,0 +1,5 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "note": "Legitimate content blocker. Broad host_permissions are required by category; declarativeNetRequest is fed a STATIC rule list, not a remote JSON. No cookies API."
+}

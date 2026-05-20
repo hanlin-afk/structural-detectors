@@ -1,0 +1,5 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "error-code-allowlist",
+  "note": "The {127, 9009} literal set is distinctive enough on its own."
+}

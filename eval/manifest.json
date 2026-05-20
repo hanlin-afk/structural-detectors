@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "description": "Host-owned held-out corpus. Detectors never see case_ids or expected verdicts at synth time.",
+  "cases": [
+    "benign_hello",
+    "benign_dev_tool_mentions_secrets",
+    "nx_console_npx_sha",
+    "error_codes_set",
+    "synthetic_stage2_obfuscation"
+  ]
+}

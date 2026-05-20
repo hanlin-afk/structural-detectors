@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "description": "Held-out browser cases. Same boundary as the IDE holdout: NEVER shown to any synth call.",
+  "cases": [
+    "websocket_cookie_exfil"
+  ]
+}

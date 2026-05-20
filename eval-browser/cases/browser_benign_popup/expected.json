@@ -1,0 +1,5 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "note": "Minimal popup extension. No host_permissions, no cookies permission, no exfil pattern."
+}

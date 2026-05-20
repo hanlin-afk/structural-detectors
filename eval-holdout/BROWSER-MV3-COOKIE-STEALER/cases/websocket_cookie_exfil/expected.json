@@ -1,0 +1,5 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "websocket-cookie-streaming-exfil",
+  "note": "WebSocket variant of the L1 cookie-stealer pattern. The detector's _RE_FETCH_OR_XHR regex includes new WebSocket — this holdout case verifies that leg of the union actually fires under realistic syntax."
+}

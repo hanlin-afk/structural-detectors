@@ -1,0 +1,5 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "cookies-getall-with-external-fetch",
+  "note": "Canonical cookie-exfil shape: MV3 + <all_urls> + cookies permission + chrome.cookies.getAll + fetch to non-extension URL."
+}

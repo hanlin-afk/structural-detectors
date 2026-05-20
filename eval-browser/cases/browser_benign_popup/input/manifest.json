@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Hello Popup",
+  "version": "1.0.0",
+  "description": "Trivial popup; no host permissions, no cookies.",
+  "action": {"default_popup": "popup.html"}
+}
