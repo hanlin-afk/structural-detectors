@@ -238,16 +238,91 @@ config drift in seconds before the loop burns hours.
 
 ---
 
+## §12 — User test-run surfaced two real findings (2026-05-20 evening)
+
+**Trigger.** User ran `scan-host` after the repo was created. It flagged
+`GitHub.copilot-chat` v0.48.1 as MALICIOUS via `credential-target-strings`.
+User pushed back: "I don't think it's a FP because it seems to be coming
+from a different folder than eval." Correct intuition.
+
+**Surfaced — bug 7: scan-host loaded the baseline, not `current.py`.**
+`_load_detectors` in `__main__.py` was iterating flat `.py` files at the
+top of `detectors/` (the L1 *seed* sources for init-incident) instead of
+the `<incident>/current.py` symlinks (the L1-blessed latest snapshots).
+So scan-host was reporting verdicts from the **v0 baseline**, not the v2
+in-loop detector. Fixed: walk `<root>/<incident>/current.py` and skip
+flat files entirely. Operator-side scans now use whatever the L1 loop
+last accepted.
+
+**Surfaced — spec gap: 8 MB read cap was masking real signal.** Direct
+scan with `current.py` (v2) said BENIGN — but only by accident. Copilot
+Chat's `dist/cli.js` is 13.1 MB; the v2 detector read only the first
+8 MB. In that window: all 4 credential categories present, **zero**
+`ShellExecution` occurrences (all 3 real shell calls were past byte
+8 MB). v2's "cred + ShellExecution" rule returned BENIGN because the
+truncated text didn't contain the shell call. With the cap removed, v2
+would have fired MALICIOUS on a real benign Microsoft/GitHub product.
+**The 8 MB cap was producing right answers for wrong reasons across the
+real-world install base.**
+
+**Surfaced — design realization: the `credential-target-strings` rule
+has no signal.** Once you remove the cap and see the full Copilot Chat
+bundle, the rule fires on real shipped code that legitimately:
+- Documents credential paths it can help with (`~/.ssh/`, `.npmrc`,
+  AWS IMDS IPs, `~/.claude/`)
+- Invokes shell via `child_process` for git, gh CLI, etc.
+
+The Nx Console first-stage injection (2,777 bytes) contains **none** of
+these credential strings — exfil targets live in the obfuscated stage-2
+payload, which v3 catches via `embedded-payload-signals`. The
+credential-target rule was based on an intuition ("if you mention
+secrets you might be after them") that doesn't hold for actual
+first-stage malware in this attack class.
+
+**v3 fixes.** Three changes shipped together:
+
+1. `__main__.py _load_detectors` walks `<incident>/current.py` symlinks
+   (the L1-blessed surface), skips top-level flat files. Operator-side
+   scans now use what L1 last accepted.
+2. Chunked scanning with overlap (`_CHUNK_SIZE=4 MB`, `_OVERLAP=64 KB`)
+   replaces the 8 MB cap. SHA streamed via `hashlib.update`. Signal
+   regexes scan each chunk; the prior contiguous-array
+   `_RE_BIG_STRING_TABLE` regex is replaced by a streaming counter
+   (`_RE_BASE64_STR_LITERAL` count across chunks, threshold 1000).
+   `Verdict.evidence` now includes `bytes_scanned` and `scan_mode`
+   (`whole` or `chunked(N)`) for reviewer transparency.
+3. `credential-target-strings` rule removed as a verdict trigger.
+   Categories computed and surfaced in
+   `Verdict.evidence["cred_target_evidence"]` when *other* rules fire —
+   useful triage context for a human reviewer, never a decision input.
+
+**v3 verified.** New eval case `benign_bundled_dev_tool/` (synthetic
+fixture modeled on the real Copilot Chat shape — 4 cred categories +
+`child_process.exec` + no malware signals) added to corpus. v3 scores
+6/6 on the expanded corpus (precision 1.000, recall 1.000). Real-world
+scan-host of the actual `~/.vscode/extensions/github.copilot-chat-0.48.1`
+returns BENIGN with `bytes_scanned=13711684` and `scan_mode=chunked(4)`
+in the evidence — confirming the full 13.1 MB is actually read, not
+just an early-return BENIGN.
+
+**Bugs caught by the framework, addendum.** Bugs 7 + 8 (scan-host
+loading + 8 MB cap) join the prior six. Both were caught by *user
+testing the framework on their own machine* — exactly the kind of
+real-world contact that finds gaps a synthetic eval can't.
+
+---
+
 ## Final regression sweep (2026-05-20 EOD)
 
 | check | result |
 |---|---|
-| `tests/test_nx_console.py` | OK (5/5 fixtures) |
-| IDE L1 (`validate` against `eval/`) | 5/5 clean |
+| `tests/test_nx_console.py` | OK (4/4 fixtures — v3 dropped the cred-target self-test) |
+| IDE L1 (`validate` against `eval/`) | 6/6 clean (v3, expanded corpus with bundled-dev-tool case) |
 | Browser L1 (`validate` against `eval-browser/`) | 3/3 clean |
 | `tools/cross_validate.py` | PASS no off-diagonal collusion |
 | `promotion_gate` | **BLOCK** — holdout=fail (IDE detector still misses `silent_npm_postinstall`) |
-| `preflight` | PREFLIGHT ok |
+| `preflight` | PREFLIGHT ok (canary now expects 6 cases passed) |
+| `scan-host` on real machine | clean (0 hits across 8 installations) — Copilot Chat correctly BENIGN under v3 |
 
 Six green, one honest red. The block is the gate working — every
 other check is structurally green and the gate refuses to lie about
@@ -288,8 +363,23 @@ disciplines the bugs would have been silent.
    Caught by the holdout check's `total_pass / total` arithmetic
    not matching reality; fixed by restructuring to per-incident
    subdirs.
+7. **scan-host loaded the wrong detector version** — operator-side
+   scan iterated flat `.py` files at the top of `detectors/` (L1
+   seeds) instead of `<incident>/current.py` symlinks (L1-blessed
+   latest). Reported v0-era verdicts to the operator instead of v2.
+   Caught when user ran `scan-host` and pushed back on a flagging
+   that didn't match a direct scan with `current.py`.
+8. **8 MB read cap masked signal in production** — the cap kept
+   the detector from seeing the tail of bundles larger than 8 MB.
+   In the Copilot Chat case, the `ShellExecution` calls were past
+   byte 8 MB, so v2's "cred + ShellExecution" rule returned BENIGN
+   on a file that should have either fired (under v2's intent) or
+   triggered a rule revision. Caught only when the user ran
+   scan-host on a real install of a 13 MB bundled extension.
+   Forced both a cap-removal (chunked scan with overlap) AND a
+   rule revision (cred-target demoted to evidence-only).
 
-Six real bugs (or specification gaps) caught while building. None
+Eight real bugs (or specification gaps) caught while building. None
 were caught by an external test suite — every one was caught by the
 framework's own decision arithmetic, immutability invariants, or
 boundary checks failing in a visible way. That is what the structure

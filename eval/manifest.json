@@ -4,6 +4,7 @@
   "cases": [
     "benign_hello",
     "benign_dev_tool_mentions_secrets",
+    "benign_bundled_dev_tool",
     "nx_console_npx_sha",
     "error_codes_set",
     "synthetic_stage2_obfuscation"

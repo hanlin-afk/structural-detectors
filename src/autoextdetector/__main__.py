@@ -23,20 +23,32 @@ Scanner = Callable[[str], Verdict]
 
 
 def _load_detectors(detectors_dir: str) -> list[tuple[str, Scanner]]:
+    """Load the L1-blessed ``current.py`` from each incident snapshot dir.
+
+    Walks ``<detectors_dir>/<incident>/current.py`` symlinks. Flat ``.py``
+    files at the top level of ``detectors/`` are baseline *seeds* (input
+    to ``driver init-incident``), not L1-blessed detectors, and are
+    intentionally skipped — using them would mean operator-side scans
+    run against a stale, pre-loop version of the detector.
+    """
     out: list[tuple[str, Scanner]] = []
     if not os.path.isdir(detectors_dir):
         return out
-    for name in sorted(os.listdir(detectors_dir)):
-        if not name.endswith(".py") or name.startswith("_"):
+    for entry in sorted(os.listdir(detectors_dir)):
+        sub = os.path.join(detectors_dir, entry)
+        if not os.path.isdir(sub):
             continue
-        path = os.path.join(detectors_dir, name)
-        spec = importlib.util.spec_from_file_location(name[:-3], path)
+        current = os.path.join(sub, "current.py")
+        if not os.path.isfile(current):
+            continue
+        resolved = os.path.realpath(current)
+        spec = importlib.util.spec_from_file_location(entry, resolved)
         if spec is None or spec.loader is None:
             continue
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         scan = getattr(mod, "scan", None)
-        incident = getattr(mod, "INCIDENT_ID", name[:-3])
+        incident = getattr(mod, "INCIDENT_ID", entry)
         if callable(scan):
             out.append((incident, scan))
     return out

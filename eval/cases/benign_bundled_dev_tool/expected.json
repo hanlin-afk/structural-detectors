@@ -1,0 +1,5 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "note": "Captured-from-real-world FP shape: bundled developer CLI that mentions FOUR credential-target categories (ssh, npm, aws-imds, claude) AND uses child_process.exec for shell invocations. The v0/v1/v2 detectors all flag this; v3 must not, because none of the behavioral malware signals (orphan-SHA, npx-github-sha, error-code-allowlist, focus=false, daemonized, stage-2 obfuscation) are present. Modeled on github.copilot-chat 0.48.1 dist/cli.js (13 MB), captured by a real scan-host run on a developer machine in May 2026."
+}

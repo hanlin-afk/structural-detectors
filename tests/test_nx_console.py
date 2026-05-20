@@ -41,10 +41,9 @@ def _run(tmp: str) -> list[tuple[str, str, str]]:
     out.append(("codes.js", v.risk.value, v.rule))
     assert v.risk == Risk.MALICIOUS and v.rule == "error-code-allowlist", v.to_dict()
 
-    creds = det.generate_creds_sample(os.path.join(tmp, "creds.js"))
-    v = det.scan(creds)
-    out.append(("creds.js", v.risk.value, v.rule))
-    assert v.risk == Risk.MALICIOUS and v.rule == "credential-target-strings", v.to_dict()
+    # NOTE: v3 demoted the credential-target-strings rule to evidence-only
+    # (no longer a verdict trigger). The former `generate_creds_sample`
+    # fixture was removed because there is no rule for it to exercise.
 
     # Negative: plain benign .js should be BENIGN.
     plain = os.path.join(tmp, "plain.js")
