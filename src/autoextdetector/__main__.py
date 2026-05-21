@@ -54,18 +54,36 @@ def _load_detectors(detectors_dir: str) -> list[tuple[str, Scanner]]:
     return out
 
 
-def scan_host(detectors_dir: str, report_json: str | None) -> int:
+def scan_host(detectors_dir: str, report_json: str | None,
+              quiet: bool = False) -> int:
     detectors = _load_detectors(detectors_dir)
     if not detectors:
         print("ERROR no detectors loaded from", detectors_dir, file=sys.stderr)
         return 2
 
     installs = enumerate_all()
+
+    # Header: how many installs per surface, and which detectors are loaded.
+    by_surface: dict[str, int] = {}
+    for inst in installs:
+        by_surface[inst.surface] = by_surface.get(inst.surface, 0) + 1
+    if not quiet:
+        det_ids = ", ".join(incident for incident, _ in detectors)
+        print(f"SCAN-HEADER installs={len(installs)} detectors=[{det_ids}]")
+        for surface, n in sorted(by_surface.items()):
+            print(f"  surface={surface:24s} count={n}")
+
     t0 = time.perf_counter()
     hits: list[dict] = []
     bench: list[float] = []
 
     for inst in installs:
+        if not quiet:
+            print(
+                f"SCAN surface={inst.surface} ext={inst.ext_id} "
+                f"version={inst.version} path={inst.path}",
+                flush=True,
+            )
         for incident, scan in detectors:
             s0 = time.perf_counter()
             v = scan(inst.path)
@@ -73,9 +91,10 @@ def scan_host(detectors_dir: str, report_json: str | None) -> int:
             bench.append(ms)
             if v.risk == Risk.MALICIOUS:
                 print(
-                    f"HIT incident={incident} surface={inst.surface} "
-                    f"ext={inst.ext_id} version={inst.version} "
-                    f"rule={v.rule} path={inst.path}"
+                    f"  HIT incident={incident} rule={v.rule} "
+                    f"surface={inst.surface} ext={inst.ext_id} "
+                    f"version={inst.version} path={inst.path}",
+                    flush=True,
                 )
                 hits.append({
                     "incident": incident,
@@ -129,12 +148,15 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--detectors-dir", default=os.path.join(
         os.path.dirname(__file__), "..", "..", "detectors"))
     sp.add_argument("--report-json", default=None)
+    sp.add_argument("--quiet", action="store_true",
+                    help="suppress per-install SCAN lines (HITs + SUMMARY only)")
 
     sub.add_parser("list-surfaces", help="show counts per surface and exit")
 
     args = p.parse_args(argv)
     if args.cmd == "scan-host":
-        return scan_host(os.path.abspath(args.detectors_dir), args.report_json)
+        return scan_host(os.path.abspath(args.detectors_dir),
+                         args.report_json, quiet=args.quiet)
     if args.cmd == "list-surfaces":
         return list_surfaces()
     return 2
