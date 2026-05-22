@@ -29,6 +29,16 @@ class Installation:
     manifest_kind: str     # "package.json" | "manifest.json" | "unknown"
 
 
+@dataclass(frozen=True)
+class SurfaceProbe:
+    """Result of probing one well-known root for installed extensions."""
+    surface: str           # "vscode", "chrome", "firefox", ...
+    kind: str              # "ide" | "chromium" | "firefox"
+    root: str              # the directory we checked
+    exists: bool           # whether the root was on disk at all
+    installations: tuple[Installation, ...] = ()
+
+
 # --- per-surface roots ---------------------------------------------------
 
 def _home() -> str:
@@ -40,11 +50,16 @@ def _ide_roots() -> list[tuple[str, str]]:
     # (surface, extensions-root); all IDEs in this family use the same
     # ``<root>/<publisher>.<name>-<version>/`` layout.
     return [
-        ("vscode",    os.path.join(h, ".vscode", "extensions")),
-        ("vscode-insiders", os.path.join(h, ".vscode-insiders", "extensions")),
-        ("cursor",    os.path.join(h, ".cursor", "extensions")),
-        ("windsurf",  os.path.join(h, ".windsurf", "extensions")),
-        ("vscodium",  os.path.join(h, ".vscode-oss", "extensions")),
+        ("vscode",            os.path.join(h, ".vscode", "extensions")),
+        ("vscode-insiders",   os.path.join(h, ".vscode-insiders", "extensions")),
+        ("vscode-server",     os.path.join(h, ".vscode-server", "extensions")),
+        ("cursor",            os.path.join(h, ".cursor", "extensions")),
+        ("cursor-server",     os.path.join(h, ".cursor-server", "extensions")),
+        ("windsurf",          os.path.join(h, ".windsurf", "extensions")),
+        ("vscodium",          os.path.join(h, ".vscode-oss", "extensions")),
+        ("trae",              os.path.join(h, ".trae", "extensions")),
+        ("code-server",       os.path.join(h, ".local", "share", "code-server", "extensions")),
+        ("openvscode-server", os.path.join(h, ".openvscode-server", "extensions")),
     ]
 
 
@@ -55,41 +70,99 @@ def _chromium_profile_roots() -> list[tuple[str, str]]:
     if s == "Darwin":
         base = os.path.join(h, "Library", "Application Support")
         return [
-            ("chrome",  os.path.join(base, "Google", "Chrome")),
-            ("edge",    os.path.join(base, "Microsoft Edge")),
-            ("brave",   os.path.join(base, "BraveSoftware", "Brave-Browser")),
-            ("arc",     os.path.join(base, "Arc", "User Data")),
-            ("opera",   os.path.join(base, "com.operasoftware.Opera")),
+            ("chrome",         os.path.join(base, "Google", "Chrome")),
+            ("chrome-beta",    os.path.join(base, "Google", "Chrome Beta")),
+            ("chrome-canary",  os.path.join(base, "Google", "Chrome Canary")),
+            ("chromium",       os.path.join(base, "Chromium")),
+            ("edge",           os.path.join(base, "Microsoft Edge")),
+            ("edge-beta",      os.path.join(base, "Microsoft Edge Beta")),
+            ("edge-dev",       os.path.join(base, "Microsoft Edge Dev")),
+            ("edge-canary",    os.path.join(base, "Microsoft Edge Canary")),
+            ("brave",          os.path.join(base, "BraveSoftware", "Brave-Browser")),
+            ("brave-beta",     os.path.join(base, "BraveSoftware", "Brave-Browser-Beta")),
+            ("brave-nightly",  os.path.join(base, "BraveSoftware", "Brave-Browser-Nightly")),
+            ("arc",            os.path.join(base, "Arc", "User Data")),
+            ("dia",            os.path.join(base, "Dia")),
+            ("opera",          os.path.join(base, "com.operasoftware.Opera")),
+            ("opera-gx",       os.path.join(base, "com.operasoftware.OperaGX")),
+            ("vivaldi",        os.path.join(base, "Vivaldi")),
+            ("yandex",         os.path.join(base, "Yandex", "YandexBrowser")),
+            ("whale",          os.path.join(base, "Naver", "Naver Whale")),
+            ("duckduckgo",     os.path.join(base, "DuckDuckGo")),
+            ("sidekick",       os.path.join(base, "Sidekick")),
+            ("comet",          os.path.join(base, "Comet")),
         ]
     if s == "Linux":
         cfg = os.path.join(h, ".config")
         return [
-            ("chrome",  os.path.join(cfg, "google-chrome")),
-            ("chromium", os.path.join(cfg, "chromium")),
-            ("edge",    os.path.join(cfg, "microsoft-edge")),
-            ("brave",   os.path.join(cfg, "BraveSoftware", "Brave-Browser")),
-            ("opera",   os.path.join(cfg, "opera")),
+            ("chrome",         os.path.join(cfg, "google-chrome")),
+            ("chrome-beta",    os.path.join(cfg, "google-chrome-beta")),
+            ("chrome-unstable", os.path.join(cfg, "google-chrome-unstable")),
+            ("chromium",       os.path.join(cfg, "chromium")),
+            ("edge",           os.path.join(cfg, "microsoft-edge")),
+            ("edge-beta",      os.path.join(cfg, "microsoft-edge-beta")),
+            ("edge-dev",       os.path.join(cfg, "microsoft-edge-dev")),
+            ("brave",          os.path.join(cfg, "BraveSoftware", "Brave-Browser")),
+            ("brave-beta",     os.path.join(cfg, "BraveSoftware", "Brave-Browser-Beta")),
+            ("brave-nightly",  os.path.join(cfg, "BraveSoftware", "Brave-Browser-Nightly")),
+            ("opera",          os.path.join(cfg, "opera")),
+            ("opera-beta",     os.path.join(cfg, "opera-beta")),
+            ("vivaldi",        os.path.join(cfg, "vivaldi")),
+            ("yandex",         os.path.join(cfg, "yandex-browser")),
         ]
     if s == "Windows":
         local = os.environ.get("LOCALAPPDATA") or os.path.join(h, "AppData", "Local")
         return [
-            ("chrome",  os.path.join(local, "Google", "Chrome", "User Data")),
-            ("edge",    os.path.join(local, "Microsoft", "Edge", "User Data")),
-            ("brave",   os.path.join(local, "BraveSoftware", "Brave-Browser", "User Data")),
+            ("chrome",         os.path.join(local, "Google", "Chrome", "User Data")),
+            ("chrome-beta",    os.path.join(local, "Google", "Chrome Beta", "User Data")),
+            ("chrome-canary",  os.path.join(local, "Google", "Chrome SxS", "User Data")),
+            ("chromium",       os.path.join(local, "Chromium", "User Data")),
+            ("edge",           os.path.join(local, "Microsoft", "Edge", "User Data")),
+            ("edge-beta",      os.path.join(local, "Microsoft", "Edge Beta", "User Data")),
+            ("edge-dev",       os.path.join(local, "Microsoft", "Edge Dev", "User Data")),
+            ("edge-canary",    os.path.join(local, "Microsoft", "Edge SxS", "User Data")),
+            ("brave",          os.path.join(local, "BraveSoftware", "Brave-Browser", "User Data")),
+            ("brave-beta",     os.path.join(local, "BraveSoftware", "Brave-Browser-Beta", "User Data")),
+            ("brave-nightly",  os.path.join(local, "BraveSoftware", "Brave-Browser-Nightly", "User Data")),
+            ("vivaldi",        os.path.join(local, "Vivaldi", "User Data")),
+            ("yandex",         os.path.join(local, "Yandex", "YandexBrowser", "User Data")),
+            ("opera",          os.environ.get("APPDATA", os.path.join(h, "AppData", "Roaming"))
+                               + "/Opera Software/Opera Stable"),
         ]
     return []
 
 
-def _firefox_profile_roots() -> list[str]:
+def _firefox_profile_roots() -> list[tuple[str, str]]:
+    """All Gecko-family browsers with the Firefox profile layout."""
     h = _home()
     s = platform.system()
     if s == "Darwin":
-        return [os.path.join(h, "Library", "Application Support", "Firefox", "Profiles")]
+        base = os.path.join(h, "Library", "Application Support")
+        return [
+            ("firefox",     os.path.join(base, "Firefox", "Profiles")),
+            ("firefox-dev", os.path.join(base, "Firefox Developer Edition", "Profiles")),
+            ("firefox-esr", os.path.join(base, "Firefox ESR", "Profiles")),
+            ("librewolf",   os.path.join(base, "LibreWolf", "Profiles")),
+            ("waterfox",    os.path.join(base, "Waterfox", "Profiles")),
+            ("zen",         os.path.join(base, "zen", "Profiles")),
+            ("tor",         "/Applications/Tor Browser.app/Contents/Resources/TorBrowser-Data/Browser"),
+        ]
     if s == "Linux":
-        return [os.path.join(h, ".mozilla", "firefox")]
+        return [
+            ("firefox",   os.path.join(h, ".mozilla", "firefox")),
+            ("librewolf", os.path.join(h, ".librewolf")),
+            ("waterfox",  os.path.join(h, ".waterfox")),
+            ("zen",       os.path.join(h, ".zen")),
+        ]
     if s == "Windows":
         appdata = os.environ.get("APPDATA") or os.path.join(h, "AppData", "Roaming")
-        return [os.path.join(appdata, "Mozilla", "Firefox", "Profiles")]
+        return [
+            ("firefox",     os.path.join(appdata, "Mozilla", "Firefox", "Profiles")),
+            ("firefox-dev", os.path.join(appdata, "Mozilla", "Firefox Developer Edition", "Profiles")),
+            ("librewolf",   os.path.join(appdata, "LibreWolf", "Profiles")),
+            ("waterfox",    os.path.join(appdata, "Waterfox", "Profiles")),
+            ("zen",         os.path.join(appdata, "zen", "Profiles")),
+        ]
     return []
 
 
@@ -161,7 +234,78 @@ def _walk_chromium(surface: str, user_data_root: str) -> Iterable[Installation]:
                 )
 
 
-def _walk_firefox(profiles_root: str) -> Iterable[Installation]:
+def _safari_legacy_root() -> Optional[str]:
+    if platform.system() != "Darwin":
+        return None
+    return os.path.join(_home(), "Library", "Safari", "Extensions")
+
+
+def _safari_appex_search_dirs() -> list[str]:
+    if platform.system() != "Darwin":
+        return []
+    return ["/Applications", os.path.join(_home(), "Applications")]
+
+
+def _walk_safari_legacy(root: str) -> Iterable[Installation]:
+    """Legacy ``.safariextz`` archives. Deprecated since Safari 13 but may
+    still be present from old installs."""
+    if not os.path.isdir(root):
+        return
+    for entry in sorted(os.listdir(root)):
+        if not entry.endswith(".safariextz"):
+            continue
+        yield Installation(
+            surface="safari-legacy",
+            ext_id=entry[: -len(".safariextz")],
+            version="",
+            path=os.path.join(root, entry),
+            manifest_kind="unknown",
+        )
+
+
+def _walk_safari_webext(search_dirs: list[str]) -> Iterable[Installation]:
+    """Modern Safari Web Extensions live as ``.appex`` bundles inside a
+    containing ``.app``. They carry a real ``manifest.json`` so the
+    existing MV3 browser detectors apply directly.
+    """
+    for app_dir in search_dirs:
+        if not os.path.isdir(app_dir):
+            continue
+        for app in sorted(os.listdir(app_dir)):
+            if not app.endswith(".app"):
+                continue
+            plugins = os.path.join(app_dir, app, "Contents", "PlugIns")
+            if not os.path.isdir(plugins):
+                continue
+            try:
+                appex_entries = sorted(os.listdir(plugins))
+            except PermissionError:
+                continue
+            for appex in appex_entries:
+                if not appex.endswith(".appex"):
+                    continue
+                resources = os.path.join(plugins, appex, "Contents", "Resources")
+                manifest = os.path.join(resources, "manifest.json")
+                if not os.path.isfile(manifest):
+                    continue
+                version = ""
+                try:
+                    with open(manifest, "rb") as f:
+                        m = json.loads(f.read().decode("utf-8", "replace"))
+                    if m.get("version"):
+                        version = str(m["version"])
+                except (OSError, json.JSONDecodeError):
+                    pass
+                yield Installation(
+                    surface="safari",
+                    ext_id=f"{app[:-4]}/{appex[:-len('.appex')]}",
+                    version=version,
+                    path=resources,
+                    manifest_kind="manifest.json",
+                )
+
+
+def _walk_firefox(surface: str, profiles_root: str) -> Iterable[Installation]:
     if not os.path.isdir(profiles_root):
         return
     for profile in sorted(os.listdir(profiles_root)):
@@ -174,7 +318,7 @@ def _walk_firefox(profiles_root: str) -> Iterable[Installation]:
             full = os.path.join(ext_dir, entry)
             ext_id = entry[:-4] if entry.endswith(".xpi") else entry
             yield Installation(
-                surface=f"firefox:{profile}",
+                surface=f"{surface}:{profile}",
                 ext_id=ext_id,
                 version="",
                 path=full,
@@ -184,14 +328,53 @@ def _walk_firefox(profiles_root: str) -> Iterable[Installation]:
 
 # --- public API ----------------------------------------------------------
 
+def probe_all() -> list[SurfaceProbe]:
+    """Walk every well-known root and report what was found.
+
+    Unlike ``enumerate_all``, this returns one ``SurfaceProbe`` per
+    well-known location — even when the directory is absent — so callers
+    can show users which surfaces were checked, not only which yielded
+    installs.
+    """
+    out: list[SurfaceProbe] = []
+    for surface, root in _ide_roots():
+        exists = os.path.isdir(root)
+        installs = tuple(_walk_ide(surface, root)) if exists else ()
+        out.append(SurfaceProbe(surface, "ide", root, exists, installs))
+    for surface, root in _chromium_profile_roots():
+        exists = os.path.isdir(root)
+        installs = tuple(_walk_chromium(surface, root)) if exists else ()
+        out.append(SurfaceProbe(surface, "chromium", root, exists, installs))
+    for surface, root in _firefox_profile_roots():
+        exists = os.path.isdir(root)
+        installs = tuple(_walk_firefox(surface, root)) if exists else ()
+        out.append(SurfaceProbe(surface, "firefox", root, exists, installs))
+
+    # Safari (macOS only). Two discovery paths — legacy archives and
+    # modern Web Extensions packaged inside containing .app bundles.
+    safari_legacy = _safari_legacy_root()
+    if safari_legacy is not None:
+        exists = os.path.isdir(safari_legacy)
+        installs = tuple(_walk_safari_legacy(safari_legacy)) if exists else ()
+        out.append(SurfaceProbe("safari-legacy", "safari", safari_legacy,
+                                exists, installs))
+    appex_dirs = _safari_appex_search_dirs()
+    if appex_dirs:
+        # Treat the surface as "present" when at least one search dir exists.
+        present_dirs = [d for d in appex_dirs if os.path.isdir(d)]
+        installs = tuple(_walk_safari_webext(present_dirs))
+        out.append(SurfaceProbe(
+            "safari", "safari",
+            ", ".join(appex_dirs) + "  (Contents/PlugIns/*.appex)",
+            bool(present_dirs), installs,
+        ))
+    return out
+
+
 def enumerate_all() -> list[Installation]:
     out: list[Installation] = []
-    for surface, root in _ide_roots():
-        out.extend(_walk_ide(surface, root))
-    for surface, root in _chromium_profile_roots():
-        out.extend(_walk_chromium(surface, root))
-    for root in _firefox_profile_roots():
-        out.extend(_walk_firefox(root))
+    for p in probe_all():
+        out.extend(p.installations)
     return out
 
 

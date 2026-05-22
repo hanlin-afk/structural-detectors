@@ -109,15 +109,19 @@ def _extract_python(text: str) -> str:
 
 
 def _call_anthropic(system: str, messages: list[dict], model: str,
-                    max_tokens: int, temperature: float,
+                    max_tokens: int, temperature: Optional[float],
                     api_key: str) -> dict:
-    body = json.dumps({
+    payload: dict = {
         "model": model,
         "max_tokens": max_tokens,
-        "temperature": temperature,
         "system": system,
         "messages": messages,
-    }).encode("utf-8")
+    }
+    # ``temperature`` is deprecated on newer Anthropic models (e.g.
+    # claude-opus-4-7). Send it only when the policy explicitly specifies it.
+    if temperature is not None:
+        payload["temperature"] = temperature
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         ANTHROPIC_API, data=body, method="POST",
         headers={
@@ -176,7 +180,7 @@ def synth(*, mode: str, policy_dir: str, skill_path: str, incident_id: str,
         system=system, messages=messages,
         model=meta["synth_model"],
         max_tokens=meta["synth_max_tokens"],
-        temperature=meta["synth_temperature"],
+        temperature=meta.get("synth_temperature"),
         api_key=api_key,
     )
     text = "".join(b.get("text", "") for b in resp.get("content", [])

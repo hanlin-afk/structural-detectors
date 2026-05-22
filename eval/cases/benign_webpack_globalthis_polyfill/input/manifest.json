@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Benign webpack-bundled MV3 helper",
+  "version": "1.0.0",
+  "description": "Models a benign MV3 extension whose webpack bundle contains the canonical globalThis polyfill (new Function('return this')). No cookies API, no broad host permissions, no DNR, no outbound fetch.",
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.example.com/*"]
+}

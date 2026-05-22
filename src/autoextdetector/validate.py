@@ -133,6 +133,16 @@ def validate(
             expected = json.load(f)
         expected_risk = expected["verdict"]
 
+        # Incident scoping: a case may declare ``incident_id`` to mark it
+        # as relevant to a single detector. When the caller passes
+        # ``--incident X``, skip cases tagged with a different incident.
+        # Untagged cases (no ``incident_id`` field) are universal and run
+        # against every detector — that's the right default for the
+        # benign-shaped cases every detector should pass.
+        case_incident = expected.get("incident_id")
+        if incident_id and case_incident and case_incident != incident_id:
+            continue
+
         payload, subprocess_ms = _run_case(detector_path, case_dir, timeout_s)
         # Prefer the runner's inner scan time. Subprocess wall is dominated
         # by ~25ms Python boot and would mask actual scan-cost deltas under

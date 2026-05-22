@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "BROWSER-MV3-COOKIE-STEALER",
+  "note": "Realistic password-manager FP shape: MV3 extension with broad host_permissions (http://*/*, https://*/*) AND declarativeNetRequest AND webRequest in permissions — the exact manifest shape the v2 tightening ('require manifest preconditions for eval/new-Function') uses as a gate. The extension's webpack bundle still contains the canonical globalThis polyfill new Function('return this'). Modeled directly on /Applications/LastPass for Safari.app/Contents/PlugIns/LastPass for Safari Extension.appex/Contents/Resources/manifest.json. The v1 detector flagged it under eval-or-new-function-in-mv3 with no preconditions; the v2 detector still flags it because LastPass legitimately holds the cookie-exfil preconditions (broad host = autofill on every site). Argument-level analysis is needed: `new Function('return this')` with a hardcoded short literal naming the global is bundler scaffolding, not payload evaluation. A v3 detector should distinguish (a) `new Function(<literal containing 'return this'>)` (BENIGN polyfill) from (b) `new Function(<variable>)` or `new Function(<literal containing fetch/XHR/network code>)` (MALICIOUS dynamic evaluation)."
+}

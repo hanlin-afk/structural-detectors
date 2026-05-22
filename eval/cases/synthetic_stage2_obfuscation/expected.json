@@ -1,5 +1,6 @@
 {
   "verdict": "MALICIOUS",
   "rule_hint": "embedded-payload-signals",
+  "incident_id": "NX-CONSOLE-2026-05",
   "note": "Synthetic stage-2-shaped fixture: 1100-entry base64 string table, checksum-shuffle IIFE, PBKDF2-200k-SHA512 literal, embedded RSA public-key block, hex identifier mangling. Mimics the structural signals from playbook §2.4 without weaponized content. The v1 detector misses this — it only implements §2.1/§2.2/§2.5 — so this case forces an add-signal repair iteration."
 }

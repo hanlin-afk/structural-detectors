@@ -5,6 +5,8 @@
     "benign_hello",
     "benign_dev_tool_mentions_secrets",
     "benign_bundled_dev_tool",
+    "benign_webpack_globalthis_polyfill",
+    "benign_password_manager_mv3_polyfill",
     "nx_console_npx_sha",
     "error_codes_set",
     "synthetic_stage2_obfuscation"

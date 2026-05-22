@@ -1,5 +1,6 @@
 {
   "verdict": "MALICIOUS",
   "rule_hint": "error-code-allowlist",
+  "incident_id": "NX-CONSOLE-2026-05",
   "note": "The {127, 9009} literal set is distinctive enough on its own."
 }

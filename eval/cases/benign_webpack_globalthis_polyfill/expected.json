@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "BROWSER-MV3-COOKIE-STEALER",
+  "note": "Captured-from-real-world FP shape: webpack `globalThis` polyfill — `r = r || new Function(\"return this\")()` — wrapped in a try/catch and emitted by virtually every webpack-bundled extension/library (Buffer, lodash, jQuery internals, etc.). The v1 BROWSER-MV3-COOKIE-STEALER detector flags it under `eval-or-new-function-in-mv3` because the rule treats any `new Function(` as suspicious. It must not, because: (1) the argument is a hardcoded literal, not user/network input; (2) no cookies API, no broad host permission, no DNR dynamic rules, no outbound fetch; (3) the pattern is structural bundler scaffolding, not a payload-evaluation path. Modeled on `/Applications/LastPass for Safari.app/Contents/PlugIns/LastPass for Safari Extension.appex/Contents/Resources/web-client-safari-okta-login-request.js` line 2 (single match in a 280 KB minified bundle)."
+}

@@ -3,7 +3,6 @@
   "created_utc": "2026-05-20T16:30:00Z",
   "synth_model": "claude-opus-4-7",
   "synth_max_tokens": 16000,
-  "synth_temperature": 0.2,
   "description": "Bootstrap policy. Defines the synth/repair prompt contract. Subject to L3 promotion-gate review before any successor (p-bootstrap-2, p-2026-06, ...) becomes active.",
   "skill_references": [
     "skills/malicious-ide-extension-credential-stealer.md",

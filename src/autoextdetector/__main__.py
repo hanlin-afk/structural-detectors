@@ -12,14 +12,92 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
-from typing import Callable
+from typing import Any, Callable, Optional
 
-from autoextdetector.surfaces import Installation, enumerate_all
+from autoextdetector.surfaces import Installation, SurfaceProbe, probe_all
+from autoextdetector.tui import TUI, supports_tui
 from autoextdetector.verdict import Risk, Verdict
 
 Scanner = Callable[[str], Verdict]
+
+
+# Per-rule regex set used purely for human-readable HIT triage. The
+# *authoritative* match is the detector's; these patterns are only used to
+# locate where in the evidence file the rule fired so the operator can
+# judge an FP without leaving the terminal.
+_RULE_PATTERNS: dict[str, list[re.Pattern[bytes]]] = {
+    "eval-or-new-function-in-mv3": [
+        re.compile(rb"\beval\s*\("),
+        re.compile(rb"\bnew\s+Function\s*\("),
+        re.compile(rb"(^|[^.\w])import\s*\("),
+    ],
+    "cookies-getall-with-external-fetch": [
+        re.compile(rb"(chrome|browser)\.cookies\.getAll"),
+    ],
+    "dnr-rules-from-remote-json": [
+        re.compile(rb"declarativeNetRequest\.update(Dynamic|Session)Rules"),
+    ],
+    "clipboard-read-with-fetch": [
+        re.compile(rb"navigator\.clipboard\.readText"),
+    ],
+    "npx-github-sha-from-activation": [
+        re.compile(rb"npx[^\"']{0,80}github:[0-9a-f]{40}"),
+    ],
+    "error-code-allowlist": [
+        re.compile(rb"\bcodes?\s*[:=]\s*\[[^\]]{0,200}\]"),
+    ],
+}
+
+
+def _match_preview(rule: str, install_path: str,
+                   evidence: dict[str, Any]) -> Optional[dict]:
+    """Locate the first match of this rule's signature inside the evidence
+    file and return ``{file, line, snippet, total_matches}``. Best-effort —
+    returns ``None`` when nothing useful can be shown.
+    """
+    patterns = _RULE_PATTERNS.get(rule)
+    file_name = evidence.get("file") if evidence else None
+    if not patterns or not file_name:
+        return None
+    candidate = os.path.join(install_path, str(file_name))
+    if not os.path.isfile(candidate):
+        candidate = None
+        for root, _, files in os.walk(install_path):
+            if file_name in files:
+                candidate = os.path.join(root, str(file_name))
+                break
+        if candidate is None:
+            return None
+    try:
+        with open(candidate, "rb") as f:
+            data = f.read(4_000_000)  # 4 MB cap — minified bundles are large
+    except OSError:
+        return None
+    first_pos: Optional[int] = None
+    first_match: Optional[bytes] = None
+    total = 0
+    for p in patterns:
+        for m in p.finditer(data):
+            total += 1
+            if first_pos is None or m.start() < first_pos:
+                first_pos, first_match = m.start(), m.group(0)
+    if first_pos is None:
+        return None
+    line_no = data.count(b"\n", 0, first_pos) + 1
+    lo = max(0, first_pos - 60)
+    hi = min(len(data), first_pos + 80)
+    snippet = data[lo:hi].decode("utf-8", "replace")
+    snippet = snippet.replace("\n", "\\n").replace("\r", "")
+    return {
+        "file": candidate,
+        "line": line_no,
+        "match": (first_match or b"").decode("utf-8", "replace"),
+        "snippet": snippet,
+        "total_matches": total,
+    }
 
 
 def _load_detectors(detectors_dir: str) -> list[tuple[str, Scanner]]:
@@ -55,70 +133,131 @@ def _load_detectors(detectors_dir: str) -> list[tuple[str, Scanner]]:
 
 
 def scan_host(detectors_dir: str, report_json: str | None,
-              quiet: bool = False) -> int:
+              quiet: bool = False, tui: bool = False) -> int:
     detectors = _load_detectors(detectors_dir)
     if not detectors:
         print("ERROR no detectors loaded from", detectors_dir, file=sys.stderr)
         return 2
 
-    installs = enumerate_all()
+    probes = probe_all()
+    installs: list[Installation] = []
+    for p in probes:
+        installs.extend(p.installations)
 
-    # Header: how many installs per surface, and which detectors are loaded.
     by_surface: dict[str, int] = {}
     for inst in installs:
         by_surface[inst.surface] = by_surface.get(inst.surface, 0) + 1
-    if not quiet:
+
+    ui: TUI | None = None
+    if tui:
+        ui = TUI(total=len(installs))
+        ui.start([incident for incident, _ in detectors], probes)
+    elif not quiet:
         det_ids = ", ".join(incident for incident, _ in detectors)
-        print(f"SCAN-HEADER installs={len(installs)} detectors=[{det_ids}]")
-        for surface, n in sorted(by_surface.items()):
-            print(f"  surface={surface:24s} count={n}")
+        present = sum(1 for p in probes if p.exists)
+        print(f"SCAN-HEADER probed={len(probes)} present={present} "
+              f"installs={len(installs)} detectors=[{det_ids}]")
+        # Present surfaces first (sorted by install count desc), missing last.
+        ordered = sorted(probes, key=lambda p: (
+            not p.exists,
+            -len(p.installations),
+            p.kind, p.surface,
+        ))
+        for p in ordered:
+            status = "present" if p.exists else "missing"
+            n = len(p.installations)
+            print(f"  SURFACE surface={p.surface:18s} kind={p.kind:8s} "
+                  f"status={status:7s} installs={n} root={p.root}")
 
     t0 = time.perf_counter()
     hits: list[dict] = []
     bench: list[float] = []
 
-    for inst in installs:
-        if not quiet:
-            print(
-                f"SCAN surface={inst.surface} ext={inst.ext_id} "
-                f"version={inst.version} path={inst.path}",
-                flush=True,
-            )
-        for incident, scan in detectors:
-            s0 = time.perf_counter()
-            v = scan(inst.path)
-            ms = (time.perf_counter() - s0) * 1000.0
-            bench.append(ms)
-            if v.risk == Risk.MALICIOUS:
+    try:
+        for i, inst in enumerate(installs, start=1):
+            if ui is not None:
+                ui.on_install(i, inst.surface, inst.ext_id, inst.version)
+            elif not quiet:
                 print(
-                    f"  HIT incident={incident} rule={v.rule} "
-                    f"surface={inst.surface} ext={inst.ext_id} "
+                    f"SCAN surface={inst.surface} ext={inst.ext_id} "
                     f"version={inst.version} path={inst.path}",
                     flush=True,
                 )
-                hits.append({
-                    "incident": incident,
-                    "surface": inst.surface,
-                    "ext_id": inst.ext_id,
-                    "version": inst.version,
-                    "path": inst.path,
-                    "verdict": v.to_dict(),
-                    "scan_ms": ms,
-                })
+            for incident, scan in detectors:
+                s0 = time.perf_counter()
+                v = scan(inst.path)
+                ms = (time.perf_counter() - s0) * 1000.0
+                bench.append(ms)
+                if v.risk == Risk.MALICIOUS:
+                    preview = _match_preview(v.rule or "", inst.path,
+                                             v.evidence or {})
+                    if ui is not None:
+                        ui.on_hit(incident, v.rule or "", inst.surface,
+                                  inst.ext_id, inst.version, inst.path,
+                                  evidence=v.evidence or {},
+                                  message=v.message or "",
+                                  preview=preview)
+                    else:
+                        print(
+                            f"  HIT incident={incident} rule={v.rule} "
+                            f"surface={inst.surface} ext={inst.ext_id} "
+                            f"version={inst.version} path={inst.path}",
+                            flush=True,
+                        )
+                        if v.evidence:
+                            ev = " ".join(f"{k}={v.evidence[k]}"
+                                          for k in sorted(v.evidence))
+                            print(f"       evidence: {ev}", flush=True)
+                        if v.message and v.message != v.rule:
+                            print(f"       message:  {v.message}", flush=True)
+                        if preview:
+                            print(
+                                f"       match:    {preview['match']!r} at "
+                                f"{os.path.basename(preview['file'])}"
+                                f":{preview['line']} "
+                                f"({preview['total_matches']} occurrence"
+                                f"{'s' if preview['total_matches'] != 1 else ''})",
+                                flush=True,
+                            )
+                            print(f"       context:  ...{preview['snippet']}...",
+                                  flush=True)
+                    hits.append({
+                        "incident": incident,
+                        "surface": inst.surface,
+                        "ext_id": inst.ext_id,
+                        "version": inst.version,
+                        "path": inst.path,
+                        "verdict": v.to_dict(),
+                        "preview": preview,
+                        "scan_ms": ms,
+                    })
+    except KeyboardInterrupt:
+        if ui is not None:
+            ui.abort()
+        raise
 
     total_ms = (time.perf_counter() - t0) * 1000.0
     bench.sort()
     p50 = bench[len(bench)//2] if bench else 0.0
     p99 = bench[int(len(bench)*0.99)] if bench else 0.0
-    print(
-        f"SUMMARY installs={len(installs)} detectors={len(detectors)} "
-        f"hits={len(hits)} scan_ms_p50={p50:.1f} scan_ms_p99={p99:.1f} "
-        f"wall_ms={total_ms:.0f} status={'flagged' if hits else 'clean'}"
-    )
+    if ui is not None:
+        ui.finish(p50, p99, total_ms, probes)
+    else:
+        present = sum(1 for p in probes if p.exists)
+        print(
+            f"SUMMARY probed={len(probes)} present={present} "
+            f"installs={len(installs)} detectors={len(detectors)} "
+            f"hits={len(hits)} scan_ms_p50={p50:.1f} scan_ms_p99={p99:.1f} "
+            f"wall_ms={total_ms:.0f} status={'flagged' if hits else 'clean'}"
+        )
 
     if report_json:
         with open(report_json, "w") as f:
             json.dump({
+                "probes": [{
+                    "surface": p.surface, "kind": p.kind, "root": p.root,
+                    "exists": p.exists, "installs": len(p.installations),
+                } for p in probes],
                 "installs": [vars(i) for i in installs],
                 "hits": hits,
                 "scan_ms_p50": p50,
@@ -130,13 +269,17 @@ def scan_host(detectors_dir: str, report_json: str | None,
 
 
 def list_surfaces() -> int:
-    by_surface: dict[str, int] = {}
-    for inst in enumerate_all():
-        by_surface[inst.surface] = by_surface.get(inst.surface, 0) + 1
-    for surface, n in sorted(by_surface.items()):
-        print(f"{surface:24s} {n} installations")
-    if not by_surface:
-        print("(no installations found)")
+    probes = probe_all()
+    ordered = sorted(probes, key=lambda p: (
+        not p.exists, -len(p.installations), p.kind, p.surface,
+    ))
+    for p in ordered:
+        status = "present" if p.exists else "missing"
+        n = len(p.installations)
+        print(f"{p.surface:18s} {p.kind:8s} {status:7s} {n:>3} installs  {p.root}")
+    present = sum(1 for p in probes if p.exists)
+    print(f"-- probed={len(probes)} present={present} "
+          f"installs={sum(len(p.installations) for p in probes)}")
     return 0
 
 
@@ -150,13 +293,24 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--report-json", default=None)
     sp.add_argument("--quiet", action="store_true",
                     help="suppress per-install SCAN lines (HITs + SUMMARY only)")
+    tg = sp.add_mutually_exclusive_group()
+    tg.add_argument("--tui", action="store_true",
+                    help="force interactive TUI output (default when stdout is a TTY)")
+    tg.add_argument("--plain", action="store_true",
+                    help="force line-based output (the driver-greppable format)")
 
     sub.add_parser("list-surfaces", help="show counts per surface and exit")
 
     args = p.parse_args(argv)
     if args.cmd == "scan-host":
+        if args.plain:
+            use_tui = False
+        elif args.tui:
+            use_tui = True
+        else:
+            use_tui = supports_tui()
         return scan_host(os.path.abspath(args.detectors_dir),
-                         args.report_json, quiet=args.quiet)
+                         args.report_json, quiet=args.quiet, tui=use_tui)
     if args.cmd == "list-surfaces":
         return list_surfaces()
     return 2

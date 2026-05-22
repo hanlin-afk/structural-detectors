@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "BenignPM (LastPass-shape FP model)",
+  "version": "4.151.5",
+  "description": "Models a benign password manager: broad host_permissions to autofill on every site, declarativeNetRequest + webRequest for redirect/header handling, plus the canonical webpack globalThis polyfill in the bundle. Expected verdict: BENIGN. The detector must use argument-level analysis to distinguish bundler scaffolding from payload evaluation.",
+  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "scripting",
+    "tabs",
+    "storage",
+    "unlimitedStorage",
+    "webNavigation",
+    "offscreen",
+    "alarms",
+    "declarativeNetRequest",
+    "nativeMessaging",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
+}

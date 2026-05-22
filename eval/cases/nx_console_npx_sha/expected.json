@@ -1,5 +1,6 @@
 {
   "verdict": "MALICIOUS",
   "rule_hint": "npx-github-sha-from-activation",
+  "incident_id": "NX-CONSOLE-2026-05",
   "note": "Activation-time npx -y with a 40-hex pinned commit."
 }
