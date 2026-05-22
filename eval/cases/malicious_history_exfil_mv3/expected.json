@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "history-search-with-external-fetch",
+  "incident_id": "BROWSER-LOCAL-DATA-EXFIL",
+  "note": "MV3 extension with `history` permission + broad host_permissions whose background service worker calls chrome.history.search() and POSTs the result to a hardcoded non-extension URL. Canonical exfil pattern from playbook section 2.2 row 1."
+}

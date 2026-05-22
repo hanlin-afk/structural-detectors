@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "bookmarks-enumerate-with-external-fetch",
+  "incident_id": "BROWSER-LOCAL-DATA-EXFIL",
+  "note": "MV3 extension with `bookmarks` permission whose background script walks chrome.bookmarks.getTree() and POSTs the full URL tree to a hardcoded non-extension host. Bookmarks frequently contain one-time tokens in reset-password and unsubscribe URLs — same playbook section 2.2 row 2."
+}

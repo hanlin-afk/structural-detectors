@@ -32,6 +32,54 @@ module. The module must:
 
 Do not emit any text outside the fenced block.
 
+## Verdict / Risk schema (verbatim — do not paraphrase)
+
+The detector imports the host-owned types from
+`autoextdetector.verdict`. Their exact signatures:
+
+```python
+class Risk(str, Enum):
+    BENIGN = "BENIGN"
+    MALICIOUS = "MALICIOUS"
+    UNKNOWN = "UNKNOWN"
+
+@dataclass(frozen=True)
+class Verdict:
+    risk: Risk
+    rule: str
+    evidence: dict[str, Any] = field(default_factory=dict)
+    message: str = ""
+    incident: Optional[str] = None
+```
+
+Construct verdicts only with these fields. Concretely:
+
+- **`Risk` has exactly three members.** There is no `SUSPICIOUS`,
+  `LOW`, `MEDIUM`, `HIGH`, or `INFO`. Low-confidence outcomes return
+  `Risk.BENIGN` with a short rule-id string described by the skill's
+  contract. Inability to assess returns `Risk.UNKNOWN`.
+- **The field is `incident`, not `incident_id`.** Pass
+  `incident=INCIDENT_ID`.
+- **There is no `scan_ms`, `path`, `severity`, or `confidence` field
+  on `Verdict`.** The runner records timing externally; per-rule
+  context belongs in `evidence` as a dict.
+- **Returning a `Verdict` is the only side-effect of `scan()`.** Do
+  not call `print`, `logging`, `sys.stderr.write`, or any I/O outside
+  reading the input path.
+
+Canonical construction (rule id and message must come from the
+skill's table, not from any case fixture):
+
+```python
+return Verdict(
+    risk=Risk.MALICIOUS,
+    rule=RULE_ID,           # a literal taken from the skill's §2 table
+    evidence={"file": rel_path, "url": match_url},
+    message=RULE_ID,
+    incident=INCIDENT_ID,
+)
+```
+
 ## Forbidden surfaces (`docs/program.md` §5)
 
 - No imports beyond `autoextdetector.verdict` + the Python stdlib

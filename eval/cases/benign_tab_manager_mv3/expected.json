@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "BROWSER-LOCAL-DATA-EXFIL",
+  "note": "MV3 tab-manager-style extension: holds the `tabs` permission, calls chrome.tabs.query with a broad URL pattern, but processes everything locally and never POSTs off-host. Models the OneTab/Toby legitimate shape — distinguishes 'reads tabs' from 'reads tabs AND exfiltrates'."
+}
