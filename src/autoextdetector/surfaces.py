@@ -234,6 +234,201 @@ def _walk_chromium(surface: str, user_data_root: str) -> Iterable[Installation]:
                 )
 
 
+def _npm_global_roots() -> list[tuple[str, str]]:
+    """Global npm package directories. Per-package shape: <root>/<name>/.
+
+    Scoped packages live under ``<root>/@<scope>/<name>/``. The walker
+    handles both.
+    """
+    h = _home()
+    s = platform.system()
+    roots: list[tuple[str, str]] = []
+    if s == "Darwin" or s == "Linux":
+        roots.extend([
+            ("npm-global",   "/usr/local/lib/node_modules"),
+            ("npm-global",   "/opt/homebrew/lib/node_modules"),
+            ("npm-global",   os.path.join(h, ".npm-global", "lib", "node_modules")),
+            ("npm-global",   os.path.join(h, ".local", "lib", "node_modules")),
+        ])
+        # pnpm global store: ~/Library/pnpm/global/5/node_modules (mac)
+        # or ~/.local/share/pnpm/global/5/node_modules (linux)
+        if s == "Darwin":
+            for major in ("5", "4", "3"):
+                roots.append(("pnpm-global",
+                              os.path.join(h, "Library", "pnpm", "global", major, "node_modules")))
+        else:
+            for major in ("5", "4", "3"):
+                roots.append(("pnpm-global",
+                              os.path.join(h, ".local", "share", "pnpm", "global", major, "node_modules")))
+        # yarn global
+        roots.append(("yarn-global",
+                      os.path.join(h, ".config", "yarn", "global", "node_modules")))
+    if s == "Windows":
+        appdata = os.environ.get("APPDATA") or os.path.join(h, "AppData", "Roaming")
+        roots.extend([
+            ("npm-global", os.path.join(appdata, "npm", "node_modules")),
+            ("pnpm-global", os.path.join(os.environ.get("LOCALAPPDATA", ""), "pnpm", "global", "5", "node_modules")),
+        ])
+    return roots
+
+
+def _pypi_site_packages_roots() -> list[tuple[str, str]]:
+    """Every ``site-packages`` directory we can find without invoking
+    Python interpreters. Looks under common Homebrew / pyenv / asdf /
+    venv-cache layouts on macOS + Linux; on Windows, the per-user
+    install path.
+    """
+    h = _home()
+    s = platform.system()
+    roots: list[tuple[str, str]] = []
+
+    def _add_if_under(label: str, base: str) -> None:
+        if not os.path.isdir(base):
+            return
+        # Add the direct site-packages subdirs we find.
+        for entry in os.listdir(base):
+            full = os.path.join(base, entry)
+            if not os.path.isdir(full):
+                continue
+            sp = os.path.join(full, "lib", entry, "site-packages")
+            if os.path.isdir(sp):
+                roots.append((label, sp))
+
+    if s == "Darwin":
+        # System / homebrew interpreters
+        for hb in ("/opt/homebrew/lib", "/usr/local/lib"):
+            if os.path.isdir(hb):
+                for entry in sorted(os.listdir(hb)):
+                    if entry.startswith("python3."):
+                        sp = os.path.join(hb, entry, "site-packages")
+                        if os.path.isdir(sp):
+                            roots.append(("pypi-global", sp))
+        # pyenv shims
+        pyenv_base = os.path.join(h, ".pyenv", "versions")
+        _add_if_under("pypi-pyenv", pyenv_base)
+        # asdf shims (less common)
+        asdf_base = os.path.join(h, ".asdf", "installs", "python")
+        _add_if_under("pypi-asdf", asdf_base)
+        # user site-packages
+        for major_minor in ("3.14", "3.13", "3.12", "3.11", "3.10", "3.9"):
+            sp = os.path.join(h, "Library", "Python", major_minor, "lib",
+                              "python", "site-packages")
+            if os.path.isdir(sp):
+                roots.append(("pypi-user", sp))
+    if s == "Linux":
+        for base in ("/usr/lib", "/usr/local/lib"):
+            if not os.path.isdir(base):
+                continue
+            for entry in sorted(os.listdir(base)):
+                if entry.startswith("python3."):
+                    sp = os.path.join(base, entry, "site-packages")
+                    if os.path.isdir(sp):
+                        roots.append(("pypi-global", sp))
+                    sp = os.path.join(base, entry, "dist-packages")
+                    if os.path.isdir(sp):
+                        roots.append(("pypi-global", sp))
+        pyenv_base = os.path.join(h, ".pyenv", "versions")
+        _add_if_under("pypi-pyenv", pyenv_base)
+        for major_minor in ("3.14", "3.13", "3.12", "3.11", "3.10", "3.9"):
+            sp = os.path.join(h, ".local", "lib", major_minor.replace(".", "."),
+                              "site-packages")
+            if os.path.isdir(sp):
+                roots.append(("pypi-user", sp))
+    if s == "Windows":
+        appdata = os.environ.get("APPDATA") or os.path.join(h, "AppData", "Roaming")
+        for major_minor in ("Python314", "Python313", "Python312", "Python311", "Python310"):
+            sp = os.path.join(appdata, major_minor, "site-packages")
+            if os.path.isdir(sp):
+                roots.append(("pypi-user", sp))
+    return roots
+
+
+def _walk_npm(surface: str, root: str) -> Iterable[Installation]:
+    """List each top-level package under a global npm-style root.
+
+    Both flat (``<root>/<name>/``) and scoped (``<root>/@<scope>/<name>/``)
+    packages are yielded.
+    """
+    if not os.path.isdir(root):
+        return
+    try:
+        entries = sorted(os.listdir(root))
+    except OSError:
+        return
+    for entry in entries:
+        full = os.path.join(root, entry)
+        if not os.path.isdir(full):
+            continue
+        if entry.startswith("@"):
+            # Scoped: list children of this scope dir.
+            try:
+                children = sorted(os.listdir(full))
+            except OSError:
+                continue
+            for sub in children:
+                pdir = os.path.join(full, sub)
+                if not os.path.isdir(pdir):
+                    continue
+                yield from _yield_npm_pkg(surface, pdir, f"{entry}/{sub}")
+        else:
+            yield from _yield_npm_pkg(surface, full, entry)
+
+
+def _yield_npm_pkg(surface: str, pkg_dir: str,
+                   fallback_id: str) -> Iterable[Installation]:
+    pkg_json = os.path.join(pkg_dir, "package.json")
+    name, version = fallback_id, ""
+    if os.path.isfile(pkg_json):
+        try:
+            with open(pkg_json, "rb") as f:
+                m = json.loads(f.read().decode("utf-8", "replace"))
+            if m.get("name"):
+                name = str(m["name"])
+            if m.get("version"):
+                version = str(m["version"])
+        except (OSError, json.JSONDecodeError):
+            pass
+    yield Installation(
+        surface=surface,
+        ext_id=name,
+        version=version,
+        path=pkg_dir,
+        manifest_kind="package.json",
+    )
+
+
+def _walk_pypi(surface: str, site_packages: str) -> Iterable[Installation]:
+    """List each ``<name>-<version>.dist-info/`` (or ``.egg-info/``) and
+    yield an Installation pointing at the *installed package directory*
+    referenced by the dist-info's ``RECORD`` or, as a fallback, the
+    sibling directory named for the package.
+    """
+    if not os.path.isdir(site_packages):
+        return
+    try:
+        entries = sorted(os.listdir(site_packages))
+    except OSError:
+        return
+    for entry in entries:
+        full = os.path.join(site_packages, entry)
+        if not os.path.isdir(full):
+            continue
+        if entry.endswith(".dist-info") or entry.endswith(".egg-info"):
+            # Parse "<name>-<version>" from the directory name.
+            stem = entry[: entry.rfind(".")]
+            if "-" in stem:
+                name, version = stem.rsplit("-", 1)
+            else:
+                name, version = stem, ""
+            yield Installation(
+                surface=surface,
+                ext_id=name,
+                version=version,
+                path=full,
+                manifest_kind="dist-info",
+            )
+
+
 def _safari_legacy_root() -> Optional[str]:
     if platform.system() != "Darwin":
         return None
@@ -368,6 +563,19 @@ def probe_all() -> list[SurfaceProbe]:
             ", ".join(appex_dirs) + "  (Contents/PlugIns/*.appex)",
             bool(present_dirs), installs,
         ))
+
+    # Global npm-family package installs (per-package directories).
+    for surface, root in _npm_global_roots():
+        exists = os.path.isdir(root)
+        installs = tuple(_walk_npm(surface, root)) if exists else ()
+        out.append(SurfaceProbe(surface, "npm", root, exists, installs))
+
+    # PyPI site-packages directories (one probe per discovered interpreter).
+    for surface, root in _pypi_site_packages_roots():
+        exists = os.path.isdir(root)
+        installs = tuple(_walk_pypi(surface, root)) if exists else ()
+        out.append(SurfaceProbe(surface, "pypi", root, exists, installs))
+
     return out
 
 

@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "discord-webhook-exfil",
+  "incident_id": "BROWSER-EXT-WEBHOOK-EXFIL",
+  "note": "MV3 extension that POSTs collected data to a hardcoded Discord webhook. Highest-frequency exfil channel in 2024-2026 CWS takedowns."
+}

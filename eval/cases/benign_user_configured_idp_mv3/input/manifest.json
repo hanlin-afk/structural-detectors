@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Enterprise SSO Helper",
+  "version": "3.4.1",
+  "description": "Connect to your company SSO.",
+  "background": { "service_worker": "bg.js" },
+  "permissions": ["identity", "storage"]
+}

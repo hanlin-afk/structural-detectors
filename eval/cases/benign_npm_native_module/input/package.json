@@ -1,0 +1,14 @@
+{
+  "name": "native-image-codec",
+  "version": "0.5.2",
+  "description": "Native image decoder via N-API.",
+  "main": "lib/index.js",
+  "gypfile": true,
+  "scripts": {
+    "install": "node-gyp rebuild",
+    "test": "node test/run.js"
+  },
+  "dependencies": {
+    "node-gyp-build": "^4.6.0"
+  }
+}

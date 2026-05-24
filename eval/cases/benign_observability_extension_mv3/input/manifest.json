@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Color Picker Helper",
+  "version": "1.0.3",
+  "description": "Pick colors from any page.",
+  "background": { "service_worker": "bg.js" },
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["https://o12345.ingest.sentry.io/*"]
+}

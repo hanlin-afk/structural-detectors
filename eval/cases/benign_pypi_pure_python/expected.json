@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "PYPI-PKG-SETUP-OR-PTH-HOOK",
+  "note": "Pure-Python PyPI package: setup.py only declares metadata (no subprocess, no network), no .pth file, __init__.py only defines names — no module-scope I/O."
+}

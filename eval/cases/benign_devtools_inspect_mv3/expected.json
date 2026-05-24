@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "BROWSER-EXT-PAGE-CONTEXT-INJECT",
+  "note": "Devtools-panel extension that uses executeScript with world:'MAIN' but targets chrome.devtools.inspectedWindow.tabId — legitimate inspector pattern, exempted by argument-level rule."
+}

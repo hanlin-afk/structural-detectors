@@ -1,0 +1,9 @@
+{
+  "name": "color-utils-extended",
+  "version": "1.0.4",
+  "description": "Extra color helpers.",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node ./scripts/install-hook.js"
+  }
+}

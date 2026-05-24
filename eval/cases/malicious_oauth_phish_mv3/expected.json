@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "launchwebauthflow-to-non-idp-host",
+  "incident_id": "BROWSER-EXT-OAUTH-PHISH",
+  "note": "MV3 extension whose popup calls chrome.identity.launchWebAuthFlow against a non-IdP host with a chromiumapp.org redirect URI — the canonical credential-capture shape."
+}

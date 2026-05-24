@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "spawn-bundled-binary-on-activate",
+  "incident_id": "IDE-EXT-NATIVE-MESSAGING-EXFIL",
+  "note": "VS Code-shape extension whose activation script spawns a bundled Mach-O helper binary on startup. The binary's bytes contain a hardcoded HTTPS URL plus literal references to ~/.ssh and ~/.aws/credentials."
+}

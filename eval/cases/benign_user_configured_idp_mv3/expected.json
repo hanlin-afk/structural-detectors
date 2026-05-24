@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "BROWSER-EXT-OAUTH-PHISH",
+  "note": "Enterprise-SSO extension that reads the IdP URL from chrome.storage (user-configured) rather than hardcoding it. Argument-level rule should treat user-configured URLs as benign."
+}

@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "IDE-EXT-NATIVE-MESSAGING-EXFIL",
+  "note": "VS Code-shape extension that bundles a language-server binary and spawns it on activation. The binary contains localhost URL literals and no credential-path tokens — legitimate dev tool. Detector should not fire."
+}

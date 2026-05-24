@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "install-hook-reads-cred-files",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "npm package whose postinstall hook reads ~/.npmrc + ~/.aws/credentials and POSTs them to a hardcoded external host. The dominant supply-chain shape."
+}

@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "BROWSER-EXT-WEBHOOK-EXFIL",
+  "note": "MV3 extension that POSTs its own error reports to Sentry (a well-known observability host on the allowlist, not a consumer webhook service). No Discord/Telegram/Zapier/etc. shape."
+}

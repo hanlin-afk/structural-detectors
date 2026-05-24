@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "setup-py-runs-subprocess-or-network",
+  "incident_id": "PYPI-PKG-SETUP-OR-PTH-HOOK",
+  "note": "PyPI package whose setup.py shells out to curl to fetch a stage-2 from an attacker-controlled host. The ctx / colorama-typosquat shape."
+}

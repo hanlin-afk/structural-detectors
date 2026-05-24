@@ -1,0 +1,10 @@
+{
+  "name": "code-buddy",
+  "displayName": "Code Buddy",
+  "version": "1.0.0",
+  "publisher": "buddy-tools",
+  "engines": { "vscode": "^1.85.0" },
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "contributes": {}
+}

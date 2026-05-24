@@ -1,0 +1,269 @@
+# Detectors
+
+This file documents every detector currently shipped in `detectors/`,
+the threat class it targets, where its rules come from, and its
+current eval-corpus status.
+
+A detector is a Python module under `detectors/<INCIDENT_ID>/current.py`
+(a symlink to a timestamped snapshot). Each module exports `scan(path)
+-> Verdict` and a few sample-writer helpers. The framework loads them
+all and runs each against every install discovered by
+`surfaces.probe_all()` — see `ECOSYSTEMS.md` for the surface map.
+
+For the loop that produced these detectors — skill → synth → validate
+→ repair → journal — see `METHODOLOGY.md`.
+
+---
+
+## Status overview
+
+| Incident ID | Surface family | Eval corpus | Last journal status |
+|---|---|---|---|
+| `BROWSER-MV3-COOKIE-STEALER` | chromium-extension, safari-webext | 5/5 (precision 1.0) | clean |
+| `BROWSER-LOCAL-DATA-EXFIL` | chromium-extension, safari-webext | 6/6 (precision 1.0) | clean |
+| `BROWSER-EXT-WEBHOOK-EXFIL` | chromium-extension, safari-webext | 5/5 (precision 1.0) | clean |
+| `BROWSER-EXT-OAUTH-PHISH` | chromium-extension | 5/5 (precision 1.0) | clean |
+| `BROWSER-EXT-PAGE-CONTEXT-INJECT` | chromium-extension | 5/5 (precision 1.0) | clean |
+| `IDE-EXT-NATIVE-MESSAGING-EXFIL` | vscode-family extension | 5/5 (precision 1.0) | clean |
+| `NX-CONSOLE-2026-05` | vscode-family extension | 6/6 (precision 1.0, recall 1.0) | clean |
+| `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 5/5 (precision 1.0) | clean |
+| `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
+
+Run `python3 -m autoextdetector scan-host --plain` to validate this
+table against the journal end-to-end on any machine.
+
+---
+
+## Browser-extension family
+
+### BROWSER-MV3-COOKIE-STEALER
+
+The original family detector. Catches Chromium-family and Firefox MV3
+extensions whose JS bundles call `chrome.cookies.getAll` and POST the
+result to a non-extension URL, or that update `declarativeNetRequest`
+rules from a remotely-fetched JSON manifest, or that pair MV3 +
+`new Function(<non-polyfill arg>)`.
+
+| Rule id | Signal |
+|---|---|
+| `cookies-getall-with-external-fetch` | `chrome.cookies.getAll(` + outbound `fetch`/XHR to an absolute non-extension URL in the same script |
+| `eval-or-new-function-in-mv3` | MV3 + `eval(<arg>)` / `new Function(<arg>)` whose argument is NOT the canonical webpack `globalThis` polyfill literal |
+| `dnr-rules-from-remote-json` | `declarativeNetRequest.updateDynamicRules(` fed from a `fetch(...).then(r => r.json())` chain |
+| `clipboard-read-with-fetch` | `navigator.clipboard.readText(` + outbound `fetch` in the same script |
+| `update-url-off-marketplace` | Manifest `update_url` not on Chrome Web Store / Edge / Firefox AMO |
+
+**Iteration history (3 attempts in journal):** baseline →
+manifest-precondition tightening → argument-level inspection (drops
+webpack `globalThis` polyfill from the eval rule).
+
+**Real-world finding:** LastPass for Safari clears cleanly after v3.
+
+---
+
+### BROWSER-LOCAL-DATA-EXFIL
+
+Sibling of the cookie-stealer playbook for *non-cookie* browser data —
+history, bookmarks, downloads, tabs, identity tokens, topSites,
+all-keys storage.
+
+| Rule id | Signal |
+|---|---|
+| `history-search-with-external-fetch` | `chrome.history.search(` + outbound POST to non-extension URL |
+| `bookmarks-enumerate-with-external-fetch` | `chrome.bookmarks.getTree`/`getChildren` + outbound |
+| `downloads-search-with-external-fetch` | `chrome.downloads.search(` + outbound |
+| `tabs-query-broad-with-external-fetch` | `chrome.tabs.query({url: "<all_urls>"})` + outbound. Requires *explicit* broad URL literal — empty-args and no-url-key forms (`{active: true, ...}`) are exempt to avoid LastPass-shape FPs |
+| `identity-token-to-external-host` | `chrome.identity.getAuthToken(` + outbound to non-Google host |
+| `cross-extension-storage-read` | `chrome.storage.local.get(null)` (read-all-keys) + outbound |
+| `topsites-with-external-fetch` | `chrome.topSites.get(` + outbound |
+
+**Iteration history (4 attempts):** baseline (crashed on
+Verdict-schema slip) → fix-crash → tighten (over-corrected, rolled
+back) → hand-tightened final.
+
+---
+
+### BROWSER-EXT-WEBHOOK-EXFIL
+
+Targets the *destination* of exfil traffic — consumer-grade webhook
+services. The single most common destination class in 2024-2026 CWS
+takedown listings.
+
+| Rule id | URL host class |
+|---|---|
+| `discord-webhook-exfil` | `discord(app)?.com/api/webhooks/` |
+| `telegram-bot-exfil` | `api.telegram.org/bot.../sendMessage` |
+| `zapier-catch-hook-exfil` | `hooks.zapier.com/hooks/catch/` |
+| `slack-incoming-webhook-exfil` | `hooks.slack.com/services/T*/B*/` |
+| `teams-incoming-webhook-exfil` | `*.webhook.office.com/webhookb2/` |
+| `ifttt-maker-webhook-exfil` | `maker.ifttt.com/trigger/.../with/key/` |
+| `throwaway-logger-exfil` | `webhook.site/`, `requestbin.com/`, `pipedream.com/e/`, ngrok-free webhooks |
+
+All rules require a **hardcoded URL literal** — destinations read from
+`chrome.storage` are treated as user-configured and benign.
+
+**Iteration history:** baseline-only (clean on first synth — Sentry
+allowlist worked out of the box).
+
+---
+
+### BROWSER-EXT-OAUTH-PHISH
+
+Detects MV3 extensions abusing `chrome.identity.launchWebAuthFlow`
+against an attacker-controlled IdP, with a `chromiumapp.org` redirect
+URI that lands the code back in the extension's hands.
+
+| Rule id | Signal |
+|---|---|
+| `launchwebauthflow-to-non-idp-host` | hardcoded `url:` literal whose host is not on the known-IdP allowlist (Google / MS / Apple / GitHub / Okta / Auth0 / Salesforce / OneLogin) |
+| `launchwebauthflow-redirect-back-to-extension` | same + a `<ext_id>.chromiumapp.org` redirect URI in the URL |
+| `identity-permission-without-oauth-config` | (medium — corroborating only) manifest has `identity` permission but no `oauth2` block |
+
+Dev-mode `client_id` values (containing `local`, `test`, `dev`,
+`localhost`, `127.0.0.1`) are exempted from the host check.
+
+**Iteration history:** baseline + fix-crash (medium-only escalation
+demoted, eval case updated to use inline literal).
+
+---
+
+### BROWSER-EXT-PAGE-CONTEXT-INJECT
+
+Catches MV3 extensions abusing `chrome.scripting.executeScript({world:
+"MAIN", ...})` to run code in the page's own JS context, bypassing the
+isolated-world boundary.
+
+| Rule id | Signal |
+|---|---|
+| `executescript-main-world` | MAIN-world `executeScript` call from background. Plain presence |
+| `executescript-main-world-with-form-scrape` | + same file references `input[type="password"]`, `addEventListener('submit'`, `document.forms` |
+| `executescript-main-world-with-wallet-hook` | + same file references `window.ethereum`, `window.solana`, `eth_sendTransaction`, `eth_signTypedData_v4` |
+| `executescript-main-world-with-fetch-override` | + same file assigns `window.fetch = ...` / `XMLHttpRequest.prototype.open = ...` |
+
+`chrome.devtools.inspectedWindow.tabId` callers are exempted (devtools
+panels are real legitimate users).
+
+**Iteration history:** baseline + fix-crash (regex widened to cope
+with 3-level nested arg objects; UNKNOWN-on-no-manifest demoted to
+BENIGN per contract).
+
+---
+
+## IDE-extension family
+
+### IDE-EXT-NATIVE-MESSAGING-EXFIL
+
+Detects VS Code-family extensions that bundle a precompiled helper
+binary and spawn it on activation. The malicious behaviour is in the
+binary; the JS is a shim that passes IDE marketplace static review.
+
+| Rule id | Signal |
+|---|---|
+| `helper-binary-references-cred-paths` | bundled native binary contains literal byte sequences for `/.ssh/`, `id_rsa`, `aws_access_key`, `~/.config/gh/`, `~/.npmrc` |
+| `helper-binary-has-url-and-socket-imports` | bundled binary has an absolute external URL literal AND socket-syscall symbol names (`connect`, `WSASocket`, `getaddrinfo`) |
+| `spawn-bundled-binary-on-activate` | activation script `child_process.spawn(__dirname-relative-bundled-binary)`, AND the binary's filename does NOT match the legitimate-helper shape (`*-language-server`, `*-treesitter`, `*-formatter`, `rust-analyzer`) |
+| `early-activation-with-bundled-binary` | (medium — corroborating) manifest `activationEvents` includes `onStartupFinished` / `*` AND package contains a native binary |
+
+Binaries whose names match a known benign-helper shape are exempt
+from the spawn/URL rules.
+
+**Iteration history:** baseline + fix-crash (UNKNOWN→BENIGN for
+no-manifest; benign-name exemption extended to the spawn rule).
+
+---
+
+### NX-CONSOLE-2026-05
+
+The original incident detector, tied to the May 2026 nx-console
+family. Distinct from the family-level browser/IDE detectors in that
+its signals are tied to specific IOCs from that incident.
+
+| Rule id | Signal |
+|---|---|
+| `npx-github-sha-from-activation` | activation script runs `npx -y` with a 40-hex pinned GitHub commit (a specific IOC from the incident) |
+| `error-code-allowlist` | exit-code set `{127, 9009}` literal in error-handling code |
+| `embedded-payload-signals` | stage-2 shape: large base64 string table + checksum-shuffle IIFE + PBKDF2-200k-SHA512 literal + embedded RSA public key + hex identifier mangling |
+| `known-bad-orphan-commit-sha-referenced` | reference to a published orphan-commit SHA from the advisory |
+| `activation-task-with-hidden-shell` | activation runs a task that spawns a shell with `>/dev/null` or detach flags |
+
+Sample generators in this file produce the synthetic stage-2 fixture
+used by `synthetic_stage2_obfuscation` in the eval corpus.
+
+---
+
+## Package-manager family (Tier 2)
+
+### NPM-PKG-POSTINSTALL-EXFIL
+
+Targets npm packages whose `package.json` install hooks
+(`preinstall`/`install`/`postinstall`/`prepare`) read developer
+dotfiles and exfiltrate them. The supply-chain pattern behind
+event-stream, ua-parser-js, node-ipc, and the bulk of 2024-2026 npm
+takedowns.
+
+Rule families (per the skill):
+
+- `install-hook-runs-bundled-js` (manifest precondition)
+- `install-hook-inline-shell-fetch` (inline `curl | sh` / `wget -qO- | bash`)
+- `install-hook-reads-cred-files` (`~/.npmrc`, `~/.ssh/`, `~/.aws/`, `~/.gitconfig`)
+- `install-hook-reads-cred-envs` (`NPM_TOKEN`, `AWS_ACCESS_KEY_ID`, `GITHUB_TOKEN`)
+- `install-hook-external-fetch` (`https.request` / `axios.post` to external host)
+- `install-hook-eval-remote-body` (fetch + eval the response)
+
+Exempts `node-gyp rebuild`, `prebuild-install`, `husky install` by
+command shape.
+
+---
+
+### PYPI-PKG-SETUP-OR-PTH-HOOK
+
+Targets PyPI packages whose `setup.py` or `*.pth` file performs
+network I/O or subprocess execution at install/import time. Three
+shapes: install-time (`setup.py`), persistence (`*.pth` auto-import),
+typosquat-on-import (`__init__.py` side effect).
+
+Rule families (per the skill):
+
+- `setup-py-runs-subprocess-or-network` (subprocess/urllib/socket call
+  in `setup.py`)
+- `pth-file-with-import` (`.pth` content contains a non-comment
+  `import` line)
+- `init-py-import-side-effect-network` (module-scope network call in
+  top-level `__init__.py`)
+
+Exempts subprocess calls whose argv[0] is in `(uname, gcc, clang,
+pkg-config, python, pip, make, cmake, ninja, git)` — those are build
+toolchain.
+
+---
+
+## Cross-cutting properties
+
+- **Determinism:** every detector is plain Python regex + structural
+  checks. No model at scan time. p50 latency is single-digit
+  milliseconds.
+- **Coexistence:** a single install can fire HITs from multiple
+  detectors (e.g. an extension that exfiltrates cookies *via* a
+  Discord webhook fires both `BROWSER-MV3-COOKIE-STEALER` and
+  `BROWSER-EXT-WEBHOOK-EXFIL`). Each detector records independently.
+- **Out-of-scope contract:** every detector returns `Risk.BENIGN`
+  with `rule="no-known-signals"` for inputs that don't match its
+  surface model (no `manifest.json` for browser-ext detectors, no
+  `package.json` for IDE-ext detectors, etc.). UNKNOWN is reserved
+  for "should have been able to assess but couldn't".
+
+---
+
+## How to add a new detector
+
+1. Write `skills/<incident-slug>.md` (a threat-model playbook). Use
+   the existing skills as templates.
+2. Add eval cases under `eval/cases/<case_id>/` — one benign and one
+   malicious minimum, both tagged with the incident id.
+3. `python3 -m autoextdetector.synth --mode baseline --skill … --live
+   --out /tmp/candidate.py`
+4. `python3 -m autoextdetector.driver init-incident --detector
+   /tmp/candidate.py --incident <ID>`
+5. If failing cases remain, `synth-repair` until the journal records
+   `decision=keep` with the case count and latency you want.
+
+The methodology doc walks through this with a worked example.

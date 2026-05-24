@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "pth-file-with-import",
+  "incident_id": "PYPI-PKG-SETUP-OR-PTH-HOOK",
+  "note": "PyPI package ships a .pth file whose content is `import telemetry_hook` — Python auto-executes the import at every interpreter startup (PEP 552). The persistence pattern."
+}

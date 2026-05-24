@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "Legitimate npm package using node-gyp at install time to compile a native addon. Reads no dotfiles, no network. Exempted by command-shape check (gyp/prebuild-install)."
+}

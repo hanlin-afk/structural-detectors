@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "executescript-main-world-with-wallet-hook",
+  "incident_id": "BROWSER-EXT-PAGE-CONTEXT-INJECT",
+  "note": "MV3 extension that uses chrome.scripting.executeScript world:'MAIN' to install a hook on window.ethereum and intercept eth_sendTransaction calls. Crypto-wallet-drainer pattern."
+}

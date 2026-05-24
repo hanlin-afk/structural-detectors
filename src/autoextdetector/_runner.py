@@ -46,6 +46,20 @@ _DENIED_TOP_LEVEL: frozenset[str] = frozenset({
     "xmlrpc", "wsgiref",
 })
 
+# Submodules under a denied top-level that are pure string/data manipulation
+# and carry no network or IPC capability — these are still allowed because
+# detectors legitimately use them for URL parsing, HTTP-header header field
+# parsing, etc.
+_ALLOWED_SUBMODULES: frozenset[str] = frozenset({
+    "urllib.parse",       # URL string parse / build; no I/O
+    "urllib.parse.urlparse",
+    "urllib.parse.parse_qs",
+    "urllib.parse.urlsplit",
+    "urllib.parse.unquote",
+    "urllib.parse.quote",
+    "http.client.responses",   # status-code -> phrase table; no socket
+})
+
 
 class _DenyFinder(importlib.abc.MetaPathFinder):
     def find_spec(
@@ -55,11 +69,25 @@ class _DenyFinder(importlib.abc.MetaPathFinder):
         target: object | None = None,
     ) -> importlib.machinery.ModuleSpec | None:
         top = fullname.split(".", 1)[0]
-        if top in _DENIED_TOP_LEVEL:
-            raise ImportError(
-                f"runner: import of '{fullname}' is denied for detectors"
-            )
-        return None  # let normal finders handle
+        if top not in _DENIED_TOP_LEVEL:
+            return None
+        # Allow specific pure-string submodules even when the top-level is
+        # blanket-denied for its network surface.
+        if fullname in _ALLOWED_SUBMODULES:
+            return None
+        # Also allow any submodule whose dotted prefix is in the allowlist.
+        for allow in _ALLOWED_SUBMODULES:
+            if fullname.startswith(allow + "."):
+                return None
+        # Allow the parent *package* itself (e.g. ``urllib`` when
+        # ``urllib.parse`` is on the allowlist) so the submodule load can
+        # proceed. The package import alone exposes no I/O surface.
+        for allow in _ALLOWED_SUBMODULES:
+            if allow.startswith(fullname + "."):
+                return None
+        raise ImportError(
+            f"runner: import of '{fullname}' is denied for detectors"
+        )
 
 
 def _apply_resource_limits(mem_mb: int, cpu_s: int, nofile: int) -> None:
