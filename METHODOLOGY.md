@@ -298,7 +298,9 @@ detectors+surfaces+docs set:
 | PYPI-PKG-WEBHOOK-EXFIL baseline | 1 | ~$0.50 |
 | PYPI-PKG-REVERSE-SHELL baseline | 1 | ~$0.40 |
 | NPM-PKG-WALLET-DRAIN baseline | 1 | ~$0.70 |
-| **Total** | **15** | **~$8.67** |
+| AI-CONFIG-PROMPT-INJECTION baseline (LLM truncated mid-output) | 1 | $0.69 (lost — hand-written replacement) |
+| CRATES-BUILD-SCRIPT-EXFIL baseline | 1 | $0.69 |
+| **Total** | **17** | **~$10.05** |
 
 Hand-fixes for LLM slips contributed an additional ~2 hours of
 engineering time across all detectors. None of them required
@@ -306,6 +308,32 @@ re-running the LLM — `driver repair` journals manual changes the same
 as synth-generated ones.
 
 ---
+
+## TrapDoor (May 2026) — first real-world coverage test
+
+Socket.dev disclosed the TrapDoor crypto-stealer campaign — 36
+malicious packages across npm + PyPI + Crates.io targeting crypto,
+DeFi, and AI developers, with a shared GitHub Pages C2 and AI-config
+file persistence via `.cursorrules` / `CLAUDE.md` PR injection.
+
+Coverage assessment against the prior 12 detectors:
+
+| TrapDoor vector | Caught? | Detector |
+|---|---|---|
+| npm postinstall → SSH/AWS/GH dotfile exfil | yes | `NPM-PKG-POSTINSTALL-EXFIL` (`install-hook-reads-cred-files`) |
+| PyPI `__init__.py` fetch+exec via `node -e` | yes | `PYPI-PKG-SETUP-OR-PTH-HOOK` (`init-py-import-side-effect-network`) |
+| MetaMask / Phantom wallet drain | yes | `NPM-PKG-WALLET-DRAIN` (`wallet-extension-id-reference`) |
+| Crates.io `build.rs` exfil | **no** | (new: `CRATES-BUILD-SCRIPT-EXFIL`) |
+| `.cursorrules`/`CLAUDE.md` hidden-Unicode injection | **no** | (new: `AI-CONFIG-PROMPT-INJECTION`) |
+| Sui/Aptos wallet IDs | **partial** | wallet drain list updated +25 IDs |
+
+Two ecosystem gaps and one threat-class gap. All three closed this
+session, see "Closed this session" below.
+
+The real-world test was useful even on what we already covered:
+running the existing detectors against fixtures matching TrapDoor's
+exact shape confirmed they fire as expected. Without that fixture,
+the coverage claim ("yes, we'd catch this") is theoretical.
 
 ## Closed this session
 
@@ -327,6 +355,18 @@ as synth-generated ones.
   and vscode-pull-request bundles. Threshold tightened from "50
   words, 5 BIP-39 matches" to "≥200 words AND ≥80% match rate"; real
   wordlists hit ~100%, English-text bundles hit ≤10%.
+- **`NPM-PKG-WALLET-DRAIN` ID list and heuristic expanded** —
+  named-wallet list grew from 9 to ~34 entries (Sui/Aptos/Cardano/
+  Polkadot/Solana variants/Starknet/Cosmos/Tron). Added a generic-id
+  heuristic: any `[a-p]{32}` chrome-ext-id literal paired with
+  seed/wallet keywords fires the rule, so the detector ages well
+  against new wallets without a list refresh.
+- **Two new threat-class detectors from TrapDoor (May 2026)** —
+  `CRATES-BUILD-SCRIPT-EXFIL` (Cargo `build.rs` exfil; new `crates`
+  surface walks `~/.cargo/registry/src/index.crates.io-*/`) and
+  `AI-CONFIG-PROMPT-INJECTION` (hidden-Unicode + imperative-shape
+  scanner for `.cursorrules`/`CLAUDE.md`/`AGENTS.md` etc.; new
+  `ai-config` surface walks common dev-project parent dirs).
 
 ### Anti-pattern noted: in-place edits to journaled snapshots
 

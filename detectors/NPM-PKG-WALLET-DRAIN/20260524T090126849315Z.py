@@ -38,15 +38,49 @@ R_BENIGN = "no-wallet-drain-signal"
 # Known wallet extension hash ids (playbook appendix)
 # ---------------------------------------------------------------------------
 WALLET_EXT_IDS = {
+    # Ethereum / EVM family
     "nkbihfbeogaeaoehlefnkodbefgpgknn": "MetaMask",
     "ejbalbakoplchlghecdalmeeeajnimhm": "MetaMask-Edge",
-    "bfnaelmomeimhlpmgjnjophhpkkoljpa": "Phantom",
+    "ljfoeinjpaedjfecbmggjgodbgkmjkjk": "MetaMask-Flask",
     "hnfanknocfeofbddgcijnmhnfnkdnaad": "Coinbase",
-    "egjidjbpglichdcondbcbdnbeeppgdph": "TrustWallet",
+    "egretkahjieolepfbjbblblpdkphlbod": "TrustWallet",
+    "egjidjbpglichdcondbcbdnbeeppgdph": "TrustWallet-Legacy",
     "acmacodkjbdgmoleebolmdjonilkdbch": "Rabby",
     "odbfpeeihdkbihmopkbjmoonfanlbfcl": "BraveWallet",
+    "ldcoohedfbjoobcadoglnnmmfbdlmmhf": "Frame",
+    "kppfdiipphfccemcignhifpjkapfbihd": "Frontier",
+    "hmeobnfnfcmdkdcmlblgagmfpfboieaf": "XDEFI",
+    "aeachknmefphepccionboohckonoeemg": "Coin98",
+    "hifafgmccdpekplomjjkcfgodnhcellj": "CryptoComDefi",
+    # Solana
+    "bfnaelmomeimhlpmgjnjophhpkkoljpa": "Phantom",
+    "bhhhlbepdkbapadjdnnojkbgioiodbic": "Solflare",
+    "aflkmfhebedbjioipglgcbcmnbpgliof": "Backpack",
+    "ojbcfhjmpigfobfclfflafhblgemeidi": "Glow",
+    # Cosmos / IBC
     "dmkamcknogkgcdfhhbddcghachkejeap": "Keplr",
+    # Tron
     "ibnejdfjmmkpcnlpebklmnkoeoihofec": "TronLink",
+    # Aptos
+    "ejjladinnckdgjemekebdpeokbikhfci": "Petra",
+    "phkbamefinggmakgklpkljjmgibohnba": "Pontem",
+    "efbglgofoippbgcjepnhiblaibcnclgk": "Martian",
+    # Sui
+    "opcgpfmipidbgpenhmajoajpbobppdil": "SuiWallet",
+    "khpkpbbcccdmmclmpigdgddabeilkdpd": "Suiet",
+    # Starknet
+    "dlcobpjiigpikoobohmabehhmhfoodbb": "ArgentX",
+    "mcohilncbfahbmgdjkbpemcciiolgcge": "Braavos",
+    # Cardano
+    "ffnbelfdoeiohenkjibnmadjiehjhajb": "Yoroi",
+    "lpfcbjknijpeeillifnkikgncikgfhdo": "Nami",
+    "kmhcihpebfmpgmihbkipmjlmmioameka": "Eternl",
+    # Polkadot / Substrate
+    "fijngjgcjhjmmpcmkeiomlglpeiijkld": "Talisman",
+    "jiidlbdcakcfmnldhgnloldkmlchdfgi": "Subwallet",
+    "mopnmbcafieddcagagdcbnhejhlodfdd": "Polkadot.js",
+    # Cross-chain / aggregator
+    "jnmbobjmhlngoefaiojfljckilhhlhcj": "OneKey",
 }
 
 # Allowlisted legitimate wallet SDK name prefixes (playbook §2.3)
@@ -289,6 +323,32 @@ def _check_ext_id_with_use(stripped: str, raw_for_pkg: str, pkg_name: str) -> st
     return None
 
 
+# Generic chrome-extension-id literal: 32 chars of a-p, surrounded by
+# quotes or word boundaries. Catches wallet IDs the operator's list
+# doesn't yet name.
+RE_GENERIC_EXT_ID = re.compile(r"""(?<![A-Za-z0-9])([a-p]{32})(?![A-Za-z0-9])""")
+
+
+def _check_generic_ext_id_with_wallet_kw(
+    stripped: str, pkg_name: str
+) -> str | None:
+    """Heuristic for wallets not in WALLET_EXT_IDS. Fires when the file
+    references a 32-char chrome-extension-style id AND contains a wallet
+    or seed-phrase keyword in the same file. Generalizes the literal-id
+    rule to wallets that ship after this detector was last updated.
+    """
+    if not (RE_SEED_KW.search(stripped) or RE_CHROME_STORAGE.search(stripped)):
+        return None
+    for m in RE_GENERIC_EXT_ID.finditer(stripped):
+        cand = m.group(1)
+        if cand in WALLET_EXT_IDS:
+            continue  # the named-id rule already handles this case
+        if cand == pkg_name:
+            continue
+        return cand
+    return None
+
+
 def _check_vault_path(stripped: str) -> str | None:
     if RE_LOCAL_EXT_SETTINGS.search(stripped):
         return "Local Extension Settings/<id>"
@@ -355,31 +415,49 @@ def scan(path: str) -> Verdict:
         stripped = _strip_comments(raw)
 
         if not suppress:
-            # 2.1 rules — first hit wins
+            def _has_use(s: str) -> bool:
+                return bool(
+                    RE_FS_READ.search(s)
+                    or RE_CHROME_STORAGE.search(s)
+                    or RE_ETHEREUM_REQ_ASSIGN.search(s)
+                    or RE_LEVELDB.search(s)
+                    or "fetch(" in s
+                    or "http.request" in s
+                    or "https.request" in s
+                    or "XMLHttpRequest" in s
+                )
+
+            # 2.1 named-id rule — first hit wins
             ext_id = _check_ext_id_with_use(stripped, raw, pkg_name)
-            if ext_id:
-                # require a non-comment fs or network or hook usage in same file
-                if (
-                    RE_FS_READ.search(stripped)
-                    or RE_CHROME_STORAGE.search(stripped)
-                    or RE_ETHEREUM_REQ_ASSIGN.search(stripped)
-                    or RE_LEVELDB.search(stripped)
-                    or "fetch(" in stripped
-                    or "http.request" in stripped
-                    or "https.request" in stripped
-                    or "XMLHttpRequest" in stripped
-                ):
-                    return Verdict(
-                        risk=Risk.MALICIOUS,
-                        rule=R_EXT_ID,
-                        evidence={
-                            "file": rel_p,
-                            "ext_id": ext_id,
-                            "wallet": WALLET_EXT_IDS.get(ext_id, "?"),
-                        },
-                        message=R_EXT_ID,
-                        incident=INCIDENT_ID,
-                    )
+            if ext_id and _has_use(stripped):
+                return Verdict(
+                    risk=Risk.MALICIOUS,
+                    rule=R_EXT_ID,
+                    evidence={
+                        "file": rel_p,
+                        "ext_id": ext_id,
+                        "wallet": WALLET_EXT_IDS.get(ext_id, "?"),
+                    },
+                    message=R_EXT_ID,
+                    incident=INCIDENT_ID,
+                )
+
+            # 2.1 heuristic: any 32-char chrome-ext-id literal paired
+            # with seed/wallet keywords in the same file. Catches wallets
+            # not yet in WALLET_EXT_IDS so the detector ages well.
+            generic_id = _check_generic_ext_id_with_wallet_kw(stripped, pkg_name)
+            if generic_id and _has_use(stripped):
+                return Verdict(
+                    risk=Risk.MALICIOUS,
+                    rule=R_EXT_ID,
+                    evidence={
+                        "file": rel_p,
+                        "ext_id": generic_id,
+                        "wallet": "unknown-chrome-ext-id-with-wallet-keyword",
+                    },
+                    message=R_EXT_ID,
+                    incident=INCIDENT_ID,
+                )
 
             vault = _check_vault_path(stripped)
             if vault:

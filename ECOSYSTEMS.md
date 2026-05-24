@@ -176,6 +176,52 @@ package. The detectors then crack open the package's `setup.py`
 
 ---
 
+## Crates family — `kind: crates`
+
+Cargo's registry source cache — each crate ever resolved on this
+machine has its source extracted to a per-version directory. The
+walker yields one Installation per `<name>-<version>/` it finds.
+Detectors that target this family: `CRATES-BUILD-SCRIPT-EXFIL`.
+
+| Surface | macOS root |
+|---|---|
+| `crates-registry-src` | `~/.cargo/registry/src/index.crates.io-<hash>` (one or more, depending on Cargo version) |
+
+The detector reads `Cargo.toml` for `name` + `version` then opens
+`build.rs` if present. Crates without `build.rs` return
+`BENIGN no-build-script` and never get further analysis — by far the
+common case (most crates don't have a build script).
+
+---
+
+## AI-assistant config files — `kind: ai-config`
+
+The newest surface, added to cover prompt-injection attacks against
+AI coding assistants (Cursor, Claude Code, Aider, Windsurf, Continue).
+Unlike every other surface here, this one walks the developer's
+*project workspaces* rather than a package-manager registry.
+
+The walker:
+
+- Tries common dev-project parent dirs: `~/Projects`,
+  `~/Documents/Projects`, `~/code`, `~/src`, `~/repos`, `~/dev`,
+  `~/workspace`, `~/git`, `~/github`.
+- Walks each one to a maximum depth of 4 levels.
+- Skips noisy subtrees: `node_modules`, `venv`, `.venv`, `dist`,
+  `build`, `target`, and `.`-prefixed dirs except `.cursor` /
+  `.continue` / `.codeium`.
+- Stops at 2000 files per root as a safety cap.
+- Recognises filenames (case-insensitive):
+  `.cursorrules`, `.cursor/rules/*.mdc`, `CLAUDE.md`, `AGENTS.md`,
+  `.aider.conf.yml`, `.aider.conf.json`,
+  `.copilot-instructions.md`, `.windsurfrules`,
+  `.continue/config.json`, `.codeium/instructions`.
+
+Detectors that target this family:
+`AI-CONFIG-PROMPT-INJECTION`.
+
+---
+
 ## Surface stats on a typical macOS dev machine
 
 Run `python3 -m autoextdetector list-surfaces` to see the

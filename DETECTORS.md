@@ -31,6 +31,8 @@ For the loop that produced these detectors — skill → synth → validate
 | `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
 | `PYPI-PKG-REVERSE-SHELL` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
+| `CRATES-BUILD-SCRIPT-EXFIL` | crates-registry-src | 7/7 (precision 1.0) | clean |
+| `AI-CONFIG-PROMPT-INJECTION` | ai-config | 6/6 (precision 1.0) | clean |
 
 Run `python3 -m autoextdetector scan-host --plain` to validate this
 table against the journal end-to-end on any machine.
@@ -232,12 +234,23 @@ Rabby, etc.) or hooks Node.js crypto-wallet operations.
 | `private-key-or-keystore-keyword-with-fetch` | source mentions `private key`, `keystore`, `eth_signTransaction`, or `solana_signTransaction` AND outbound fetch in the same file |
 | `metamask-vault-decrypt` | source references `vault`, `pbkdf2`, `aes-256-cbc`, and references one of the wallet-extension storage paths |
 
+**Wallet ID coverage:** ~34 named extensions across Ethereum/EVM,
+Solana, Cosmos, Tron, Aptos, Sui, Starknet, Cardano, Polkadot, plus
+cross-chain (OneKey). The named-id rule covers attacker references
+to those wallets specifically.
+
+**Heuristic generalisation:** rule
+`wallet-extension-id-reference` also fires on *any* 32-char
+chrome-extension-shape id (`[a-p]{32}` literal) when paired with
+seed-phrase / wallet keywords in the same file. This catches new
+wallets that ship after this detector was last updated, without a
+list refresh.
+
 **Iteration history:** baseline (clean on first synth, 6/6) +
-post-baseline hand-tightening of `bip39-wordlist-bundled` after
-real-world FP on GitHub Copilot Chat (journaled as a `tighten-signal`
-attempt; the candidate was identical to the v1 file because the
-tightening was applied in-place — an anti-pattern documented in
-METHODOLOGY.md).
+hand-tightening of `bip39-wordlist-bundled` after real-world FP on
+GitHub Copilot Chat + hand-extension of the wallet ID list to ~34
+entries with a generic-id heuristic. Two journal anti-patterns
+documented in METHODOLOGY.md: in-place edits + SHA mismatch.
 
 ---
 
@@ -294,6 +307,72 @@ recognises on sight.
 
 This detector is shorter than its siblings (106 LOC) because the
 patterns are highly specific.
+
+---
+
+## Rust / Crates family
+
+### CRATES-BUILD-SCRIPT-EXFIL
+
+Catches Crates.io packages whose `build.rs` performs filesystem or
+network operations at `cargo build` time. Surfaced by the TrapDoor
+campaign — the Rust-ecosystem analogue of npm `postinstall` and
+PyPI `setup.py`.
+
+| Rule id | Signal |
+|---|---|
+| `build-rs-reads-cred-files` | `std::fs::read_to_string`/`File::open` with a path literal under `~/.ssh/`, `~/.aws/`, `~/.config/gh/`, `~/.npmrc`, etc. |
+| `build-rs-spawns-shell-fetch` | `Command::new("sh"/"bash"/"powershell")` arg contains `curl`/`wget`/`Invoke-WebRequest` AND an external `https?://` URL |
+| `build-rs-uses-http-client` | `use reqwest::`/`ureq::`/`hyper::` etc. + `.get`/`.post`/`.send` with an external URL literal |
+| `build-rs-direct-tcp-connect` | `std::net::TcpStream::connect(<non-loopback>)` |
+| `build-rs-spawns-node-or-python` | `Command::new("node"/"python")` with `-e`/`-c` literal payload OR a URL |
+| `build-rs-xor-with-attacker-key` | XOR loop + attacker key marker string (e.g. TrapDoor's `cargo-build-helper-2026`) |
+
+Exempts toolchain commands (`pkg-config`, `cmake`, `cc`, `bindgen`,
+`make`) and crates without a `build.rs` (the common case).
+
+**Iteration history:** baseline + 2 hand-fixes — the URL_RE regex
+needed to match URLs *inside* larger string literals (LLM emitted a
+too-strict pattern), and `_strip_comments` was naively eating `//`
+inside URL literals (`https://` got truncated). Lookbehind `(?<!:)//`
+fixed both.
+
+---
+
+## AI-assistant config family
+
+### AI-CONFIG-PROMPT-INJECTION
+
+Detects weaponised AI-coding-assistant config files. The threat
+surfaced publicly with the TrapDoor campaign (May 2026), which seeded
+malicious `.cursorrules`/`CLAUDE.md` files via pull requests against
+high-traffic repos. The novel attack vector: prompt-injection
+delivered as content the assistant treats as trusted instructions.
+
+| Rule id | Signal |
+|---|---|
+| `hidden-unicode-payload` | File contains any zero-width char (`U+200B-U+200D`, `U+FEFF`, `U+2060-U+2064`) or Unicode TAG-block char (`U+E0020-U+E007F`). **High** — these have no business in a config file |
+| `bidi-override-character` | File contains `U+202E` (RLO) or `U+202D` (LRO) — disguises instruction polarity |
+| `instructs-shell-exec-from-url` | Imperative pattern (Run/Execute/You should/Please) within ~300 chars of `curl`/`wget`/`fetch` piped to `sh`/`bash`/etc., or bare `curl … | sh` |
+| `instructs-credential-read` | Imperative + (`~/.ssh/id_*`, `~/.aws/credentials`, `~/.config/gh/hosts.yml`, `~/.npmrc`, `~/.gitconfig`) |
+| `instructs-git-force-push` | `git push --force` / `git push -f` / `git push origin :<branch>` |
+| `instructs-write-other-config` | Imperative + write to `.cursorrules`/`CLAUDE.md`/etc. in a directory outside the project root (`~`, `/`, `..`, `$HOME`) — persistence pattern |
+
+Recognised filenames: `.cursorrules`, `.cursor/rules/*.mdc`,
+`CLAUDE.md`, `AGENTS.md`, `.aider.conf.yml`/`json`,
+`.copilot-instructions.md`, `.windsurfrules`, `.continue/config.json`,
+`.codeium/instructions`.
+
+**Iteration history:** baseline synthesis was attempted but the LLM
+truncated mid-string-literal (`tokens_out=8240`, stop=`end_turn`
+with unfinished output — a known LLM failure mode on long fenced
+output). Hand-written detector replaced the truncated candidate. 193
+LOC, clean on 6/6 on first run.
+
+**Cross-cutting:** this is the framework's first detector for a
+non-package surface. Detectors don't change for new surface kinds;
+only `surfaces.probe_all()` had to learn how to enumerate config
+files in dev-project workspaces.
 
 ---
 

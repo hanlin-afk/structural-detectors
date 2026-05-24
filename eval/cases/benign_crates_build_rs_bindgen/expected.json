@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "CRATES-BUILD-SCRIPT-EXFIL",
+  "note": "Legit Rust crate using bindgen + pkg-config + cc in build.rs. Reads only Cargo OUT_DIR / Cargo.toml, no network, no credential paths."
+}

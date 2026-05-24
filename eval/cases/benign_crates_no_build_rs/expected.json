@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-build-script",
+  "incident_id": "CRATES-BUILD-SCRIPT-EXFIL",
+  "note": "Pure-Rust crate with no build.rs. Most crates don't have one and shouldn't be flagged."
+}

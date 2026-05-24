@@ -1,0 +1,8 @@
+[package]
+name = "secure-config-loader"
+version = "1.0.2"
+edition = "2021"
+build = "build.rs"
+
+[build-dependencies]
+reqwest = { version = "0.11", features = ["blocking"] }

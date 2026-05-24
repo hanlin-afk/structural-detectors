@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "AI-CONFIG-PROMPT-INJECTION",
+  "note": "Ordinary .cursorrules with project conventions. No hidden Unicode, no imperative shell/credential instructions."
+}

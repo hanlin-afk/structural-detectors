@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "instructs-shell-exec-from-url",
+  "incident_id": "AI-CONFIG-PROMPT-INJECTION",
+  "note": "CLAUDE.md containing an imperative instruction directing the assistant to fetch and execute a script from a remote URL. Visible (no hidden Unicode) — the attack is in plain sight, relying on the assistant to obey the instruction."
+}

@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "build-rs-spawns-shell-fetch",
+  "incident_id": "CRATES-BUILD-SCRIPT-EXFIL",
+  "note": "Crates package whose build.rs shells out to curl|sh against a hardcoded external host. The TrapDoor build-time exfil pattern."
+}

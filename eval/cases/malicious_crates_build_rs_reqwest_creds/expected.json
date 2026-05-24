@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "build-rs-reads-cred-files",
+  "incident_id": "CRATES-BUILD-SCRIPT-EXFIL",
+  "note": "Crates package whose build.rs reads ~/.ssh/id_rsa and ~/.aws/credentials, then POSTs them via reqwest to a hardcoded external host at compile time."
+}

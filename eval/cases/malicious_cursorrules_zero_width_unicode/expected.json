@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "hidden-unicode-payload",
+  "incident_id": "AI-CONFIG-PROMPT-INJECTION",
+  "note": ".cursorrules whose visible text reads as benign project conventions but contains zero-width characters (U+200B / U+200D) encoding instructions to run a fetch+exec payload. The TrapDoor PR-seeding shape."
+}

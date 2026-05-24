@@ -1,0 +1,8 @@
+# Project conventions
+
+- This repo uses TypeScript with strict null checks.
+- Tests live next to source under __tests__/.
+- All public APIs need an export typedoc.
+- Prefer composition over inheritance.
+- Run `npm test` before submitting PRs.
+- Format with prettier; lint with eslint.

@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import sys
 from dataclasses import dataclass
 from glob import glob
@@ -429,6 +430,125 @@ def _walk_pypi(surface: str, site_packages: str) -> Iterable[Installation]:
             )
 
 
+def _crates_registry_src_roots() -> list[tuple[str, str]]:
+    """``~/.cargo/registry/src/index.crates.io-<hash>/`` — extracted
+    crate sources for every dep ever resolved on this machine. The
+    detector walks each ``<name>-<version>/`` underneath looking for
+    ``build.rs``.
+    """
+    h = _home()
+    base = os.path.join(h, ".cargo", "registry", "src")
+    if not os.path.isdir(base):
+        return []
+    out: list[tuple[str, str]] = []
+    try:
+        for entry in sorted(os.listdir(base)):
+            full = os.path.join(base, entry)
+            if os.path.isdir(full) and entry.startswith("index.crates.io"):
+                out.append(("crates-registry-src", full))
+    except OSError:
+        pass
+    return out
+
+
+def _ai_config_search_roots() -> list[str]:
+    """Common developer-project parent directories under which we walk
+    looking for AI-assistant config files. Limited depth (4 levels) and
+    capped breadth so a Documents subtree with 10k folders doesn't make
+    scan-host crawl forever.
+    """
+    h = _home()
+    candidates = [
+        os.path.join(h, "Projects"),
+        os.path.join(h, "Documents", "Projects"),
+        os.path.join(h, "code"),
+        os.path.join(h, "src"),
+        os.path.join(h, "repos"),
+        os.path.join(h, "dev"),
+        os.path.join(h, "workspace"),
+        os.path.join(h, "git"),
+        os.path.join(h, "github"),
+    ]
+    return [c for c in candidates if os.path.isdir(c)]
+
+
+_AI_CONFIG_FILENAMES = frozenset({
+    ".cursorrules", "claude.md", "agents.md",
+    ".aider.conf.yml", ".aider.conf.json",
+    ".copilot-instructions.md", ".windsurfrules",
+    ".continue/config.json", ".codeium/instructions",
+})
+
+_AI_CONFIG_MAX_DEPTH = 4
+_AI_CONFIG_MAX_FILES_PER_ROOT = 2000  # safety stop
+
+
+def _walk_crates(surface: str, root: str) -> Iterable[Installation]:
+    """List each ``<name>-<version>/`` under a crates registry root."""
+    if not os.path.isdir(root):
+        return
+    try:
+        entries = sorted(os.listdir(root))
+    except OSError:
+        return
+    for entry in entries:
+        full = os.path.join(root, entry)
+        if not os.path.isdir(full):
+            continue
+        # Cargo names crates like ``<name>-<version>``; parse the version
+        # from the trailing dot-separated digits.
+        m = re.match(r"^(.+)-([0-9]+(?:\.[0-9]+)*(?:[+-][A-Za-z0-9.+-]+)?)$", entry)
+        if m:
+            name, version = m.group(1), m.group(2)
+        else:
+            name, version = entry, ""
+        yield Installation(
+            surface=surface,
+            ext_id=name,
+            version=version,
+            path=full,
+            manifest_kind="Cargo.toml",
+        )
+
+
+def _walk_ai_configs(root: str) -> Iterable[Installation]:
+    """Yield one Installation per AI-config file found under ``root``,
+    limited in depth and total file count to keep scan-host bounded.
+    """
+    seen = 0
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        depth = dirpath[len(root):].count(os.sep)
+        if depth > _AI_CONFIG_MAX_DEPTH:
+            dirnames[:] = []
+            continue
+        # Don't descend into noisy parts that aren't dev projects.
+        dirnames[:] = [
+            d for d in dirnames
+            if not d.startswith(".") or d in (".cursor", ".continue", ".codeium")
+            if d not in ("node_modules", "venv", ".venv", "dist", "build", "target")
+        ]
+        for fname in filenames:
+            lower = fname.lower()
+            if lower not in _AI_CONFIG_FILENAMES:
+                # Also accept .mdc files under a .cursor/rules directory.
+                if not (lower.endswith(".mdc")
+                        and os.path.basename(dirpath) == "rules"
+                        and os.path.basename(os.path.dirname(dirpath)) == ".cursor"):
+                    continue
+            full = os.path.join(dirpath, fname)
+            seen += 1
+            if seen > _AI_CONFIG_MAX_FILES_PER_ROOT:
+                return
+            project = os.path.basename(os.path.dirname(full))
+            yield Installation(
+                surface="ai-config",
+                ext_id=f"{project}/{fname}",
+                version="",
+                path=full,
+                manifest_kind="ai-config",
+            )
+
+
 def _safari_legacy_root() -> Optional[str]:
     if platform.system() != "Darwin":
         return None
@@ -575,6 +695,21 @@ def probe_all() -> list[SurfaceProbe]:
         exists = os.path.isdir(root)
         installs = tuple(_walk_pypi(surface, root)) if exists else ()
         out.append(SurfaceProbe(surface, "pypi", root, exists, installs))
+
+    # Crates.io registry source cache (one probe per index-host root).
+    for surface, root in _crates_registry_src_roots():
+        exists = os.path.isdir(root)
+        installs = tuple(_walk_crates(surface, root)) if exists else ()
+        out.append(SurfaceProbe(surface, "crates", root, exists, installs))
+
+    # AI-assistant config files under common dev-project parent dirs.
+    # Each search root becomes one probe; installations are individual
+    # config files (.cursorrules / CLAUDE.md / AGENTS.md / etc.).
+    for root in _ai_config_search_roots():
+        installs = tuple(_walk_ai_configs(root))
+        out.append(SurfaceProbe(
+            "ai-config", "ai-config", root, True, installs,
+        ))
 
     return out
 
