@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "nc-shell-exec-flag",
+  "incident_id": "PYPI-PKG-REVERSE-SHELL",
+  "note": "PyPI package whose __init__.py spawns `nc -e /bin/sh` on import — netcat shell-exec reverse shell."
+}

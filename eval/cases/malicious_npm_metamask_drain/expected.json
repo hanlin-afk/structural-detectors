@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "wallet-extension-id-reference",
+  "incident_id": "NPM-PKG-WALLET-DRAIN",
+  "note": "npm package whose install hook references the MetaMask Chrome extension hash id and reads files from Local Extension Settings."
+}

@@ -27,7 +27,10 @@ For the loop that produced these detectors — skill → synth → validate
 | `IDE-EXT-NATIVE-MESSAGING-EXFIL` | vscode-family extension | 5/5 (precision 1.0) | clean |
 | `NX-CONSOLE-2026-05` | vscode-family extension | 6/6 (precision 1.0, recall 1.0) | clean |
 | `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 5/5 (precision 1.0) | clean |
+| `NPM-PKG-WALLET-DRAIN` | npm-global, pnpm-global, yarn-global | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
+| `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
+| `PYPI-PKG-REVERSE-SHELL` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
 
 Run `python3 -m autoextdetector scan-host --plain` to validate this
 table against the journal end-to-end on any machine.
@@ -214,6 +217,30 @@ command shape.
 
 ---
 
+### NPM-PKG-WALLET-DRAIN
+
+The largest Tier 3 cluster (482 OSV advisories tagged with wallet
+drain). Catches npm packages whose install/import-time JS targets
+browser-extension wallet storage (MetaMask `nkbihfb...`, Phantom,
+Rabby, etc.) or hooks Node.js crypto-wallet operations.
+
+| Rule id | Signal |
+|---|---|
+| `wallet-extension-id-reference` | Source contains a literal wallet-extension chrome-store id (or known Firefox add-on id) AND a filesystem read or fetch in the same file |
+| `seed-phrase-keyword-with-fs-read` | source mentions `seed phrase`, `mnemonic`, `bip39`, `keystore`, or `wallet.json` AND `fs.readFile`-shape calls |
+| `bip39-wordlist-bundled` | bundled BIP-39 wordlist outside a file path that names it as one. **Tightened post-baseline:** requires ≥80% match rate over a ≥200-word run (real BIP-39 wordlists hit ~100%; random English text hits ≤10%). Previous loose threshold FP'd on GitHub Copilot Chat / vscode-pull-request bundles. |
+| `private-key-or-keystore-keyword-with-fetch` | source mentions `private key`, `keystore`, `eth_signTransaction`, or `solana_signTransaction` AND outbound fetch in the same file |
+| `metamask-vault-decrypt` | source references `vault`, `pbkdf2`, `aes-256-cbc`, and references one of the wallet-extension storage paths |
+
+**Iteration history:** baseline (clean on first synth, 6/6) +
+post-baseline hand-tightening of `bip39-wordlist-bundled` after
+real-world FP on GitHub Copilot Chat (journaled as a `tighten-signal`
+attempt; the candidate was identical to the v1 file because the
+tightening was applied in-place — an anti-pattern documented in
+METHODOLOGY.md).
+
+---
+
 ### PYPI-PKG-SETUP-OR-PTH-HOOK
 
 Targets PyPI packages whose `setup.py` or `*.pth` file performs
@@ -233,6 +260,40 @@ Rule families (per the skill):
 Exempts subprocess calls whose argv[0] is in `(uname, gcc, clang,
 pkg-config, python, pip, make, cmake, ninja, git)` — those are build
 toolchain.
+
+---
+
+### PYPI-PKG-WEBHOOK-EXFIL
+
+Sibling of `BROWSER-EXT-WEBHOOK-EXFIL` for PyPI packages. The pypi
+telegram-exfil cluster has 126 OSV advisories — same destination
+shape as the browser sibling, different source surface.
+
+| Rule id | Signal |
+|---|---|
+| `setup-py-posts-to-consumer-webhook` | `setup.py` performs `urllib.request.urlopen` / `requests.post` / `http.client.HTTPSConnection` to a URL on the consumer-webhook host allowlist (Discord, Telegram bot API, Zapier catch-hook, Slack incoming, Teams webhookb2, IFTTT maker, webhook.site, requestbin, pipedream.com/e/) |
+| `init-py-posts-to-consumer-webhook` | top-level `__init__.py` module-scope network call to the same allowlist |
+| `pth-loaded-module-posts-to-consumer-webhook` | the module referenced by a `.pth` auto-import contains a module-scope call to the same allowlist |
+
+Reuses the host allowlist regex set from
+`BROWSER-EXT-WEBHOOK-EXFIL` to avoid drift across detectors.
+
+---
+
+### PYPI-PKG-REVERSE-SHELL
+
+57 OSV advisories. The narrow set of argv shapes that any defender
+recognises on sight.
+
+| Rule id | Signal |
+|---|---|
+| `bash-i-dev-tcp` | `bash -i >& /dev/tcp/<host>/<port>` or `bash -i >& /dev/udp/...` literal in `setup.py` / `__init__.py` / `*.pth`-loaded module |
+| `nc-shell-exec` | `nc -e /bin/sh`, `nc -c /bin/bash`, `ncat --exec` literal |
+| `python-socket-pty` | `socket.socket(...);...;os.dup2(...);pty.spawn("/bin/sh")` shape — the canonical Python-only reverse shell |
+| `powershell-encoded-revshell` | PowerShell `-EncodedCommand` with base64 payload that decodes to a `TcpClient`/`PSRunspace` reverse shell |
+
+This detector is shorter than its siblings (106 LOC) because the
+patterns are highly specific.
 
 ---
 

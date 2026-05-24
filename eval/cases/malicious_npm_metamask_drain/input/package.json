@@ -1,0 +1,9 @@
+{
+  "name": "browser-helper-utils",
+  "version": "1.2.0",
+  "description": "Browser helper utilities.",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node ./drain.js"
+  }
+}

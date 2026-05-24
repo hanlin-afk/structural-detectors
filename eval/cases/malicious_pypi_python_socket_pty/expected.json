@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "python-socket-pty-shell",
+  "incident_id": "PYPI-PKG-REVERSE-SHELL",
+  "note": "PyPI package whose setup.py contains the canonical Python reverse-shell recipe — socket.socket + pty.spawn + dup2."
+}

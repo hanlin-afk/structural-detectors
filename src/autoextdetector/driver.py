@@ -217,7 +217,8 @@ def repair(
     if crash_stage != "none":
         decision = "crash"
     else:
-        decision = ex.decide(agg, baseline)
+        prev_kept = ex.previous_kept_record(journal)
+        decision = ex.decide(agg, baseline, prev_kept)
 
     exp = ex.Experiment(
         incident_id=incident_id,

@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "NPM-PKG-WALLET-DRAIN",
+  "note": "Legitimate ethers SDK shape — references window.ethereum and signing APIs but is the legitimate package by name. Allowlisted by §2.3."
+}

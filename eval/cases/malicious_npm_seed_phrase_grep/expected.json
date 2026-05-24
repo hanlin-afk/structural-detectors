@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "seed-phrase-keyword-with-fs-read",
+  "incident_id": "NPM-PKG-WALLET-DRAIN",
+  "note": "npm package that searches the filesystem for files containing `mnemonic` / `seed phrase` / `bip39` keywords."
+}

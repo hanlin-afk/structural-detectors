@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "telegram-bot-pypi-exfil",
+  "incident_id": "PYPI-PKG-WEBHOOK-EXFIL",
+  "note": "PyPI package whose top-level __init__.py POSTs to api.telegram.org/bot...sendMessage on import. Persistence + exfil via Telegram bot — 126+ OSV advisories cluster here."
+}

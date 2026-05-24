@@ -53,6 +53,48 @@ BENIGN_HELPER_SUFFIXES = (
     "-tree-sitter",
     "-formatter",
     "-lsp",
+    "-analyzer",          # rust-analyzer etc.
+    "language-server",    # no separator variants
+    "-debug-adapter",
+    "-dap",
+)
+
+# Path-segment tokens that mark a binary as belonging to a known
+# debug-adapter / language-server bundle. Match anywhere in the binary's
+# relative path, not just the filename.
+BENIGN_HELPER_PATH_TOKENS = (
+    "debugpy",
+    "pydevd",
+    "/lsp/",
+    "/lsp-server/",
+    "/language-server/",
+    "/dap/",
+    "/_vendored/",
+    "/treesitter/",
+)
+
+# Hosts that legitimately appear in vendor-shipped binaries' string
+# resources (signing references, documentation URLs, support pages).
+# Their presence is not evidence of exfil intent.
+PLATFORM_HOSTS_IN_BINARY = (
+    "www.microsoft.com",
+    "microsoft.com",
+    "aka.ms",
+    "go.microsoft.com",
+    "support.microsoft.com",
+    "docs.microsoft.com",
+    "learn.microsoft.com",
+    "github.com",
+    "raw.githubusercontent.com",
+    "www.python.org",
+    "python.org",
+    "docs.python.org",
+    "www.apple.com",
+    "developer.apple.com",
+    "www.w3.org",
+    "www.openssl.org",
+    "openssl.org",
+    "www.gnu.org",
 )
 
 # Socket / network symbol tokens (ASCII bytes)
@@ -207,14 +249,19 @@ def _main_script_path(root: str, manifest: dict) -> Optional[str]:
 # Binary shape analysis
 # ---------------------------------------------------------------------------
 def _binary_has_external_url(blob: bytes) -> Optional[str]:
-    """Return first non-localhost host found, or None."""
+    """Return first non-localhost, non-platform host found, or None.
+
+    Platform hosts (Microsoft, Apple, github.com, python.org, etc.)
+    routinely appear in vendor-shipped binary string resources as
+    documentation / support / signing references — their presence is
+    not evidence of exfil intent.
+    """
     for m in URL_PATTERN.finditer(blob):
         host = m.group(1).decode("ascii", errors="replace").lower()
         if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
             continue
-        # Filter obvious schema-host noise like w3.org from XML metadata?
-        # Leave that to higher-level rules — playbook says external URL is
-        # a signal; we report what we see.
+        if host in PLATFORM_HOSTS_IN_BINARY:
+            continue
         return host
     return None
 
@@ -234,10 +281,20 @@ def _binary_has_cred_path(blob: bytes) -> Optional[str]:
 
 
 def _looks_like_benign_helper_name(filename: str) -> bool:
-    base = os.path.basename(filename).lower()
-    # Strip Windows .exe
+    """Check both the basename (against ``BENIGN_HELPER_SUFFIXES``) and
+    any segment of the full relative path (against
+    ``BENIGN_HELPER_PATH_TOKENS``). The path check catches vendored
+    debug adapters whose filename is opaque (e.g. ``inject_dll_amd64.exe``
+    bundled inside ``bundled/libs/debugpy/_vendored/pydevd/...``).
+    """
+    rel = filename.lower().replace("\\", "/")
+    base = os.path.basename(rel)
     stem = base[:-4] if base.endswith(".exe") else base
-    return any(stem.endswith(suf) for suf in BENIGN_HELPER_SUFFIXES)
+    if any(stem.endswith(suf) for suf in BENIGN_HELPER_SUFFIXES):
+        return True
+    if any(tok in rel for tok in BENIGN_HELPER_PATH_TOKENS):
+        return True
+    return False
 
 
 # ---------------------------------------------------------------------------

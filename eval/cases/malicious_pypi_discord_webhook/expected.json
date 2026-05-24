@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "discord-webhook-pypi-exfil",
+  "incident_id": "PYPI-PKG-WEBHOOK-EXFIL",
+  "note": "PyPI package whose setup.py POSTs collected env vars to a hardcoded Discord webhook URL. Canonical W4SP-family shape."
+}

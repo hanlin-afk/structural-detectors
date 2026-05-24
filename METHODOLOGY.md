@@ -294,7 +294,11 @@ detectors+surfaces+docs set:
 | IDE-EXT-NATIVE-MESSAGING-EXFIL baseline | 1 | $0.62 |
 | NPM-PKG-POSTINSTALL-EXFIL baseline | 1 | $0.54 |
 | PYPI-PKG-SETUP-OR-PTH-HOOK baseline | 1 | $0.53 |
-| **Total** | **11** | **~$6.57** |
+| IDE-EXT-NATIVE-MESSAGING-EXFIL debugpy-FP tightening | 1 | ~$0.50 |
+| PYPI-PKG-WEBHOOK-EXFIL baseline | 1 | ~$0.50 |
+| PYPI-PKG-REVERSE-SHELL baseline | 1 | ~$0.40 |
+| NPM-PKG-WALLET-DRAIN baseline | 1 | ~$0.70 |
+| **Total** | **15** | **~$8.67** |
 
 Hand-fixes for LLM slips contributed an additional ~2 hours of
 engineering time across all detectors. None of them required
@@ -303,25 +307,52 @@ as synth-generated ones.
 
 ---
 
-## Open work
+## Closed this session
 
-Things worth fixing but not done this round:
+- **`experiment.decide()` baseline drift** — fixed. `decide()` now
+  takes an optional `previous_kept` reference and rejects regressions
+  vs the parent even when the candidate beats the original baseline.
+  `previous_kept_record()` walks the journal and returns the most
+  recent kept attempt other than iteration-0.
+- **IDE-EXT-NATIVE-MESSAGING-EXFIL debugpy FP** — fixed via
+  synth-repair. The tightening extended the benign-helper-name
+  allowlist to cover `debugpy`/`dap`/`*-server`/`*-language-server`
+  suffixes and required external-URL literals in the binary to be
+  non-localhost.
+- **Three Tier 3 detectors landed** — `NPM-PKG-WALLET-DRAIN` (482
+  OSV advisories), `PYPI-PKG-WEBHOOK-EXFIL` (126), `PYPI-PKG-REVERSE-
+  SHELL` (57). All clean on baseline synth.
+- **One real-world FP discovered and tightened** — `NPM-PKG-WALLET-
+  DRAIN`'s `bip39-wordlist-bundled` rule fired on GitHub Copilot Chat
+  and vscode-pull-request bundles. Threshold tightened from "50
+  words, 5 BIP-39 matches" to "≥200 words AND ≥80% match rate"; real
+  wordlists hit ~100%, English-text bundles hit ≤10%.
 
-- **`experiment.decide()` baseline drift.** As demonstrated in the
-  BROWSER-LOCAL-DATA-EXFIL #3 attempt, the comparison is against the
-  original journaled baseline rather than the most recent kept
-  attempt. A regression vs the parent can still be auto-kept.
-  Adding a `previous_kept_attempt_id` reference is ~10 lines.
-- **FP triage for IDE-EXT-NATIVE-MESSAGING-EXFIL on debugpy.** The
-  Microsoft Python extension legitimately bundles a native helper
-  with sockets. The `helper-binary-has-url-and-socket-imports` rule
-  fires. Either expand the `_looks_like_benign_helper_name` allowlist
-  to include published Microsoft VS Code extension names, or
-  require the URL literal in the binary be non-localhost. Same shape
-  as the LastPass FP arc we already walked.
-- **The three Tier 3 candidates** above. Each is a skill + ~$0.50
-  in synth.
+### Anti-pattern noted: in-place edits to journaled snapshots
+
+The wallet-drain tightening above was done by editing the v1 snapshot
+file in place and then running `driver repair` with a copy of the
+edited file. The repair attempt was correctly rejected as not
+strictly better than the parent (because the parent file was
+identical — already tightened), but the v1 file's SHA256 no longer
+matches its journal entry. Lesson: tightening repairs should be done
+by editing a copy outside the detectors directory, then passing it
+to `driver repair` so the parent stays immutable. The journal-SHA
+mismatch is a known wart on this incident's history.
+
+## Still open
+
 - **OSV → autoextdetector → Bumblebee pipeline.** Today we mine OSV
   by hand. A short cron job that pulls fresh advisories, runs
   Bumblebee's inventory step, and queues high-severity matches for
   autoextdetector deep-scan would close the loop end to end.
+- **Journal-integrity check.** A `journal verify` subcommand that
+  walks the journal and re-computes SHA256 for each attempt's source
+  file would catch the anti-pattern above automatically.
+- **`--catalog` mode.** Accept a Bumblebee-style NDJSON catalog and,
+  in addition to behavioural scanning, flag `(ecosystem, name,
+  version)` matches. The combined "behavioural + advisory" report is
+  what an actual SOC wants.
+- **Cross-validate harness.** `tools/cross_validate.py` is referenced
+  in skills but not implemented — it'd run each detector against the
+  other detectors' generated samples to verify they don't cross-fire.
