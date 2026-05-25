@@ -52,3 +52,7 @@ samples/third-party/*
 .env.local
 *.pem
 *.key
+.gstack/
+
+# Locally-generated PDFs (built from ARCHITECTURE.md etc. via /make-pdf)
+*.pdf
