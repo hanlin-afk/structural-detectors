@@ -26,7 +26,7 @@ from typing import Any, Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "IDE-EXT-NATIVE-MESSAGING-EXFIL"
-
+APPLIES_TO_KINDS = {'ide'}
 # ---------------------------------------------------------------------------
 # Rule identifiers (mirror §2 of the playbook)
 # ---------------------------------------------------------------------------
@@ -71,6 +71,17 @@ BENIGN_HELPER_PATH_TOKENS = (
     "/dap/",
     "/_vendored/",
     "/treesitter/",
+    # Microsoft Python extension's PET (Python Env Tool) helper:
+    # `python-env-tools/bin/pet`. Signed Mach-O that probes for
+    # installed Python interpreters; talks only to local interpreters
+    # and to OS cert-revocation hosts.
+    "python-env-tools/",
+    "/python-env-tools/",
+    # Common shipped-by-vendor helper directories.
+    "/pylance/",
+    "/pyright/",
+    "/jedi/",
+    "/ruff_lsp/",
 )
 
 # Hosts that legitimately appear in vendor-shipped binaries' string
@@ -91,6 +102,19 @@ PLATFORM_HOSTS_IN_BINARY = (
     "docs.python.org",
     "www.apple.com",
     "developer.apple.com",
+    # OS code-signing cert-validation hosts — every signed Mach-O on
+    # macOS embeds these for OCSP / CRL revocation checks. Their
+    # presence in a vendor-shipped helper binary is not exfil signal.
+    "crl.apple.com",
+    "crl3.apple.com",
+    "crl4.apple.com",
+    "ocsp.apple.com",
+    "ocsp2.apple.com",
+    "ocsp3.apple.com",
+    "ts-crl.ws.symantec.com",
+    # Windows analogues (Authenticode revocation, signed binaries on Win).
+    "crl.microsoft.com",
+    "ctldl.windowsupdate.com",
     "www.w3.org",
     "www.openssl.org",
     "openssl.org",

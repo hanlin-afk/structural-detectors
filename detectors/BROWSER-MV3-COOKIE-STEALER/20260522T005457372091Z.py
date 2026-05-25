@@ -47,7 +47,7 @@ from typing import Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "BROWSER-MV3-COOKIE-STEALER"
-
+APPLIES_TO_KINDS = {'chromium', 'firefox', 'safari'}
 KNOWN_SAMPLES: list[dict] = [
     {"path": "samples/synthetic/browser_benign.crx",   "expected_risk": "benign"},
     {"path": "samples/synthetic/browser_stealer.crx",  "expected_risk": "malicious"},

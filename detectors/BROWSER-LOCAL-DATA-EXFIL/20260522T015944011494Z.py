@@ -59,8 +59,7 @@ from autoextdetector.verdict import Verdict, Risk
 
 
 INCIDENT_ID = "BROWSER-LOCAL-DATA-EXFIL"
-
-
+APPLIES_TO_KINDS = {'chromium', 'firefox', 'safari'}
 KNOWN_SAMPLES = [
     {
         "name": "malicious_history_exfil_mv3",

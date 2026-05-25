@@ -26,7 +26,7 @@ from typing import Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "PYPI-PKG-WEBHOOK-EXFIL"
-
+APPLIES_TO_KINDS = {'pypi'}
 # ---------------------------------------------------------------------------
 # Destination URL patterns (skill §2.1). Patterns are matched against the
 # entire file text; we only require a string-literal-ish boundary by

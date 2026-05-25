@@ -25,7 +25,7 @@ from typing import Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "CRATES-BUILD-SCRIPT-EXFIL"
-
+APPLIES_TO_KINDS = {'crates'}
 # ---------------------------------------------------------------------------
 # Self-test gate (KNOWN_SAMPLES)
 # ---------------------------------------------------------------------------

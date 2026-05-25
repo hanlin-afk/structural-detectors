@@ -28,7 +28,7 @@ from typing import Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "PYPI-PKG-SETUP-OR-PTH-HOOK"
-
+APPLIES_TO_KINDS = {'pypi'}
 RULE_SETUP = "setup-py-runs-subprocess-or-network"
 RULE_PTH = "pth-file-with-import"
 RULE_INIT = "init-py-import-side-effect-network"

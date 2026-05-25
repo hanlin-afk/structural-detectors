@@ -24,7 +24,7 @@ from typing import Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "PYPI-PKG-REVERSE-SHELL"
-
+APPLIES_TO_KINDS = {'pypi'}
 # ---------------------------------------------------------------------------
 # Rule identifiers — taken verbatim from skill §2.1
 # ---------------------------------------------------------------------------

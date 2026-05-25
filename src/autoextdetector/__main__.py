@@ -22,6 +22,7 @@ from autoextdetector.tui import TUI, supports_tui
 from autoextdetector.verdict import Risk, Verdict
 
 Scanner = Callable[[str], Verdict]
+LoadedDetector = tuple[str, Scanner, Optional[set[str]]]
 
 
 # Per-rule regex set used purely for human-readable HIT triage. The
@@ -100,7 +101,7 @@ def _match_preview(rule: str, install_path: str,
     }
 
 
-def _load_detectors(detectors_dir: str) -> list[tuple[str, Scanner]]:
+def _load_detectors(detectors_dir: str) -> list[LoadedDetector]:
     """Load the L1-blessed ``current.py`` from each incident snapshot dir.
 
     Walks ``<detectors_dir>/<incident>/current.py`` symlinks. Flat ``.py``
@@ -109,7 +110,7 @@ def _load_detectors(detectors_dir: str) -> list[tuple[str, Scanner]]:
     intentionally skipped — using them would mean operator-side scans
     run against a stale, pre-loop version of the detector.
     """
-    out: list[tuple[str, Scanner]] = []
+    out: list[LoadedDetector] = []
     if not os.path.isdir(detectors_dir):
         return out
     for entry in sorted(os.listdir(detectors_dir)):
@@ -127,8 +128,9 @@ def _load_detectors(detectors_dir: str) -> list[tuple[str, Scanner]]:
         spec.loader.exec_module(mod)
         scan = getattr(mod, "scan", None)
         incident = getattr(mod, "INCIDENT_ID", entry)
+        applies = getattr(mod, "APPLIES_TO_KINDS", None)  # optional set[str]
         if callable(scan):
-            out.append((incident, scan))
+            out.append((incident, scan, applies))
     return out
 
 
@@ -141,8 +143,13 @@ def scan_host(detectors_dir: str, report_json: str | None,
 
     probes = probe_all()
     installs: list[Installation] = []
+    # Map each install path -> its surface kind, so the per-detector loop
+    # below can skip detectors that don't apply to this kind.
+    install_kind: dict[str, str] = {}
     for p in probes:
-        installs.extend(p.installations)
+        for inst in p.installations:
+            installs.append(inst)
+            install_kind[inst.path] = p.kind
 
     by_surface: dict[str, int] = {}
     for inst in installs:
@@ -151,9 +158,9 @@ def scan_host(detectors_dir: str, report_json: str | None,
     ui: TUI | None = None
     if tui:
         ui = TUI(total=len(installs))
-        ui.start([incident for incident, _ in detectors], probes)
+        ui.start([incident for incident, _, _ in detectors], probes)
     elif not quiet:
-        det_ids = ", ".join(incident for incident, _ in detectors)
+        det_ids = ", ".join(incident for incident, _, _ in detectors)
         present = sum(1 for p in probes if p.exists)
         print(f"SCAN-HEADER probed={len(probes)} present={present} "
               f"installs={len(installs)} detectors=[{det_ids}]")
@@ -183,7 +190,13 @@ def scan_host(detectors_dir: str, report_json: str | None,
                     f"version={inst.version} path={inst.path}",
                     flush=True,
                 )
-            for incident, scan in detectors:
+            inst_kind = install_kind.get(inst.path, "")
+            for incident, scan, applies in detectors:
+                # Surface-kind filter — skip when the detector declares
+                # APPLIES_TO_KINDS and the install's kind isn't in the set.
+                # Detectors without the attribute run everywhere (legacy).
+                if applies is not None and inst_kind not in applies:
+                    continue
                 s0 = time.perf_counter()
                 v = scan(inst.path)
                 ms = (time.perf_counter() - s0) * 1000.0

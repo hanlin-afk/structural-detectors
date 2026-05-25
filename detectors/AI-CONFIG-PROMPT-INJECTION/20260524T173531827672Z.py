@@ -28,7 +28,7 @@ from typing import Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "AI-CONFIG-PROMPT-INJECTION"
-
+APPLIES_TO_KINDS = {'ai-config'}
 KNOWN_SAMPLES: list[dict] = [
     {"path": "samples/synthetic/ai_config_benign.txt",   "expected_risk": "benign"},
     {"path": "samples/synthetic/ai_config_malicious.txt", "expected_risk": "malicious"},

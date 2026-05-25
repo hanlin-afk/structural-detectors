@@ -27,7 +27,7 @@ from typing import Any, Iterable, Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "BROWSER-EXT-WEBHOOK-EXFIL"
-
+APPLIES_TO_KINDS = {'chromium', 'firefox', 'safari'}
 # ---------------------------------------------------------------------------
 # Rule table — §2.2 of the playbook.
 # Each entry: (rule_id, compiled host/path regex).
@@ -101,9 +101,16 @@ _NET_CALL_RE = re.compile(
 # We pull contents so we can test the "hardcoded literal" requirement
 # from §2.3 — concatenated / template-built URLs will not match the
 # host+path shape inside a single literal.
+#
+# Non-backtracking, bounded-length pattern. The previous form
+# ``(?:\\.|(?!(?P=q)).)*?`` used a negative lookahead inside a lazy
+# quantifier and caused catastrophic backtracking on large minified
+# bundles (a 36 MB extension would hang for 60+ s). The simpler
+# pattern misses strings containing escaped quotes mid-literal, but
+# webhook URLs are short single-line literals so detection impact is
+# negligible.
 _STRING_LITERAL_RE = re.compile(
-    r"""(?P<q>['"`])(?P<body>(?:\\.|(?!(?P=q)).)*?)(?P=q)""",
-    re.DOTALL,
+    r"""(?P<q>['"`])(?P<body>[^'"`\n\r]{0,2048})(?P=q)"""
 )
 
 # Heuristic for "user-configured destination" (§2.3): URL value flows

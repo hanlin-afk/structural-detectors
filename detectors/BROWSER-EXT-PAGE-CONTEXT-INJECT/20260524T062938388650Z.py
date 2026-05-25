@@ -30,8 +30,7 @@ from autoextdetector.verdict import Risk, Verdict
 
 
 INCIDENT_ID = "BROWSER-EXT-PAGE-CONTEXT-INJECT"
-
-
+APPLIES_TO_KINDS = {'chromium', 'safari'}
 # -- Rule ids (skill §2) ----------------------------------------------------
 
 RULE_MAIN_WORLD = "executescript-main-world"

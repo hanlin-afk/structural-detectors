@@ -29,7 +29,7 @@ from urllib.parse import urlparse, parse_qs
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "BROWSER-EXT-OAUTH-PHISH"
-
+APPLIES_TO_KINDS = {'chromium', 'safari'}
 # Skill §1: IdP allowlist. Hosts (or suffixes) considered legitimate
 # OAuth authorization endpoints.
 _IDP_ALLOWLIST_EXACT = frozenset({

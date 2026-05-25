@@ -41,7 +41,7 @@ from typing import IO, Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "NX-CONSOLE-2026-05"
-
+APPLIES_TO_KINDS = {'ide'}
 KNOWN_SAMPLES = [
     {"path": "samples/synthetic/benign_min.vsix",        "expected_risk": "benign"},
     {"path": "samples/synthetic/malicious_npx_sha.vsix", "expected_risk": "malicious"},

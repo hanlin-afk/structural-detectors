@@ -21,7 +21,7 @@ from typing import Iterable
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "NPM-PKG-WALLET-DRAIN"
-
+APPLIES_TO_KINDS = {'npm'}
 # ---------------------------------------------------------------------------
 # Rule ids (from playbook §2)
 # ---------------------------------------------------------------------------
@@ -375,10 +375,29 @@ def _check_signing_hook(stripped: str) -> str | None:
 
 
 def _check_seed_with_fs(stripped: str) -> str | None:
-    if RE_SEED_KW.search(stripped) and RE_FS_READ.search(stripped):
-        m = RE_SEED_KW.search(stripped)
-        return m.group(1) if m else "seed-keyword"
-    return None
+    """Fire only when a seed-phrase keyword and an fs.read appear in
+    proximity (<=400 chars apart). Large minified bundles (Copilot Chat,
+    vscode-pull-request) contain "mnemonic"/"seed phrase" strings in
+    AI-completion corpora AND fs.readFile in stdlib boilerplate, but
+    the two are unrelated and megabytes apart. Real wallet drainers
+    have the seed keyword and the fs read in adjacent code.
+    """
+    kw_match = RE_SEED_KW.search(stripped)
+    if not kw_match:
+        return None
+    if not RE_FS_READ.search(stripped):
+        return None
+    kw_pos = kw_match.start()
+    nearest = None
+    for fm in RE_FS_READ.finditer(stripped):
+        d = abs(fm.start() - kw_pos)
+        if nearest is None or d < nearest:
+            nearest = d
+        if nearest <= 400:
+            break
+    if nearest is None or nearest > 400:
+        return None
+    return kw_match.group(1) if kw_match.groups() else "seed-keyword"
 
 
 # ---------------------------------------------------------------------------

@@ -30,7 +30,7 @@ from typing import Optional
 from autoextdetector.verdict import Risk, Verdict
 
 INCIDENT_ID = "NPM-PKG-POSTINSTALL-EXFIL"
-
+APPLIES_TO_KINDS = {'npm'}
 HOOK_NAMES = ("preinstall", "install", "postinstall", "prepare")
 
 # Hook commands whose shape is structurally benign (native build / git hooks).
