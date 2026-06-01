@@ -69,6 +69,40 @@ static Python with no runtime dependency on the model.
 
 ---
 
+## Shared detector primitives (`scanio`)
+
+Every detector reads suspect files the same way: bounded, decoded
+defensively, never raising on bad bytes. Historically each detector
+carried its own `_read_text` with a *different* cap — from 1 MB
+(`NPM-PKG-POSTINSTALL-EXFIL`) to unbounded — and a flat cap silently
+truncated large bundles, hiding any signal past the limit. That hole
+is real: an 8 MB cap once hid `ShellExecution` calls in
+github.copilot-chat's 13 MB `cli.js`, and a 1 MB npm cap read only the
+first megabyte of a multi-MB malicious install bundle (the shape of the
+Shai-Hulud worm's ~3–4 MB `bundle.js`).
+
+`src/autoextdetector/scanio.py` centralises the policy. Two strategies:
+
+- **`read_text` / `read_bytes`** — whole-file read up to one generous
+  ceiling (`MAX_TEXT_BYTES`, 64 MB) returned as a contiguous buffer.
+  No chunk boundaries, so multi-pass / random-access detector logic
+  (walking text around a match, counting tokens over the whole file) is
+  unaffected. The ceiling covers any real artifact (largest observed
+  ~16 MB) while staying well under the runner's `RLIMIT_AS`. Most
+  detectors use this — their `_read_text` is now a one-line delegate.
+- **`iter_chunks`** — memory-bounded streaming with a carried
+  `OVERLAP` (64 KB) tail, so a signal straddling a chunk boundary is
+  never split. For detectors that only accumulate counters/regex hits
+  and want **no cap at all** (`NX-CONSOLE-2026-05`).
+
+`scanio` imports only `os` + builtins, so it stays loadable under the
+runner's import deny-list. Wiring a detector to it is a behavior-neutral
+change, promoted as a proper new snapshot via
+`tools/promote_refactor.py` (force-keeps only after a clean + no-case-drop
+gate, since the Pareto `decide()` is for detection-logic gains only).
+
+---
+
 ## How we adapt
 
 Two complementary loops, both deterministic.

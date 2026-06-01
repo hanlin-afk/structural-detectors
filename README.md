@@ -170,9 +170,15 @@ src/autoextdetector/ Framework code
   validate.py        Sandboxed subprocess runner + Pareto grader
   experiment.py      Journal record + decide(keep/discard)
   verdict.py         Tiny shared Verdict + Risk types
+  scanio.py          Shared file-read primitives (one read-cap policy
+                     + overlapping chunk streamer) used by all detectors
   tui.py             Live progress / HITs / surfaces-scanned table
   _runner.py         Import deny-list + resource limits
   poison.py          Prevents eval-case leakage into synth prompt
+
+tools/
+  promote_refactor.py  Promote a behavior-neutral detector refactor as a
+                     proper snapshot+journal entry (clean + no-case-drop gate)
 
 detectors/<INCIDENT>/
   current.py         Symlink to the latest kept snapshot
