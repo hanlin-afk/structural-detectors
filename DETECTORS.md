@@ -381,6 +381,13 @@ files in dev-project workspaces.
 - **Determinism:** every detector is plain Python regex + structural
   checks. No model at scan time. p50 latency is single-digit
   milliseconds.
+- **Shared read policy:** all detectors read files through
+  `autoextdetector.scanio` — one 64 MB whole-file ceiling
+  (`read_text` / `read_bytes`) instead of the old per-detector caps
+  (which ranged from 1 MB to unbounded and silently truncated large
+  bundles), plus an overlapping `iter_chunks` streamer for the
+  no-cap case (`NX-CONSOLE-2026-05`). See ARCHITECTURE.md §"Shared
+  detector primitives".
 - **Coexistence:** a single install can fire HITs from multiple
   detectors (e.g. an extension that exfiltrates cookies *via* a
   Discord webhook fires both `BROWSER-MV3-COOKIE-STEALER` and

@@ -380,6 +380,20 @@ by editing a copy outside the detectors directory, then passing it
 to `driver repair` so the parent stays immutable. The journal-SHA
 mismatch is a known wart on this incident's history.
 
+### Promoting a behavior-neutral refactor
+
+Some changes touch every detector but change no behavior — e.g. wiring
+all detectors to the shared `autoextdetector.scanio` read primitives.
+`driver repair`'s Pareto `decide()` correctly *discards* these (they
+don't improve cases/latency/LOC), but we still want to keep them and
+keep the snapshot/journal invariant intact. `tools/promote_refactor.py`
+is the path: it edits a copy outside the detectors directory, mirrors the
+driver's snapshot/journal/relink bookkeeping, and force-decides `keep`
+*only after* a hard guard that the candidate compiles, stays clean on the
+eval corpus, and passes no fewer cases than the parent. Journal entries
+carry `hypothesis_kind=refactor-no-op` so they're distinguishable from
+detection-logic iterations.
+
 ## Still open
 
 - **OSV → autoextdetector → Bumblebee pipeline.** Today we mine OSV
