@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "install-hook-downloads-and-execs-binary",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "MicrosoftSystem64 RAT (utils-terminal/logger-active campaign): postinstall hook downloads a standalone binary from a HuggingFace repo, chmod 755s it, and spawns it detached. The obfuscation lives inside the 81MB SEA binary, out of static reach; the only on-disk JS signal is download + make-executable + background-spawn. No eval/charcode, so install-hook-obfuscated-dropper does not apply; https.get is intentionally absent from the generic fetch rule to avoid FPs on legit prebuilt-binary downloads, so this needs its own guarded rule."
+}
