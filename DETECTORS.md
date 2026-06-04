@@ -31,7 +31,7 @@ For the loop that produced these detectors — skill → synth → validate
 | `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
 | `PYPI-PKG-REVERSE-SHELL` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
-| `CRATES-BUILD-SCRIPT-EXFIL` | crates-registry-src | 7/7 (precision 1.0) | clean |
+| `CRATES-BUILD-SCRIPT-EXFIL` | crates-registry-src | 9/9 (precision 1.0) | clean |
 | `AI-CONFIG-PROMPT-INJECTION` | ai-config | 6/6 (precision 1.0) | clean |
 
 Run `python3 -m autoextdetector scan-host --plain` to validate this
@@ -323,13 +323,17 @@ PyPI `setup.py`.
 |---|---|
 | `build-rs-reads-cred-files` | `std::fs::read_to_string`/`File::open` with a path literal under `~/.ssh/`, `~/.aws/`, `~/.config/gh/`, `~/.npmrc`, etc. |
 | `build-rs-spawns-shell-fetch` | `Command::new("sh"/"bash"/"powershell")` arg contains `curl`/`wget`/`Invoke-WebRequest` AND an external `https?://` URL |
-| `build-rs-uses-http-client` | `use reqwest::`/`ureq::`/`hyper::` etc. + `.get`/`.post`/`.send` with an external URL literal |
+| `build-rs-uses-http-client` | `use reqwest::`/`ureq::`/`hyper::` etc. (method `.get`/`.post`/`.send` **or** the crate-qualified free-function form `reqwest::blocking::get(...)`) with an external URL literal |
 | `build-rs-direct-tcp-connect` | `std::net::TcpStream::connect(<non-loopback>)` |
 | `build-rs-spawns-node-or-python` | `Command::new("node"/"python")` with `-e`/`-c` literal payload OR a URL |
 | `build-rs-xor-with-attacker-key` | XOR loop + attacker key marker string (e.g. TrapDoor's `cargo-build-helper-2026`) |
+| `build-rs-executes-dropped-file` | `build.rs` runs a binary it dropped to a world-writable temp dir (`/tmp`, `/var/tmp`, `/dev/shm`), or one it wrote-then-`chmod`-executable, or — the variable-indirection form — a temp-path literal co-present with a spawn and a `chmod`/`include_bytes!`+`base64::decode`. The Rust analogue of the npm `install-hook-downloads-and-execs-binary`/`obfuscated-dropper` (Rust has no `eval`, so the payload is dropped to disk and run as a child process). |
 
 Exempts toolchain commands (`pkg-config`, `cmake`, `cc`, `bindgen`,
-`make`) and crates without a `build.rs` (the common case).
+`make`, `rustc`, `protoc`) and crates without a `build.rs` (the common
+case). Legitimate OUT_DIR codegen that writes a `.rs` file and compiles
+it with `rustc` stays benign (FP-guard case) — the spawn target is a
+toolchain binary and nothing runs from a temp dir.
 
 **Iteration history:** baseline + 2 hand-fixes — the URL_RE regex
 needed to match URLs *inside* larger string literals (LLM emitted a

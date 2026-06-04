@@ -36,6 +36,8 @@
     "benign_cursorrules_normal",
     "malicious_crates_build_rs_curl_sh",
     "malicious_crates_build_rs_reqwest_creds",
+    "malicious_crates_build_rs_dropped_exec",
+    "benign_crates_build_rs_codegen",
     "benign_crates_build_rs_bindgen",
     "benign_crates_no_build_rs",
     "nx_console_npx_sha",
