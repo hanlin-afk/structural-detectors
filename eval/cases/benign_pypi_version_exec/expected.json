@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "PYPI-PKG-SETUP-OR-PTH-HOOK",
+  "note": "FP guard for obfuscated-exec-of-decoded-payload: the legitimate and widespread `exec(open('_version.py').read(), ns)` idiom for reading __version__ from a checked-in file. It is a dynamic-exec sink but has NO binary-deobfuscation call in its argument, so the rule must NOT fire."
+}

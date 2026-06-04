@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "obfuscated-exec-of-decoded-payload",
+  "incident_id": "PYPI-PKG-SETUP-OR-PTH-HOOK",
+  "note": "Dominant PyPI dropper shape (W4SP/ctx clones, May-Jun 2026 wave): setup.py exec()s a base64-decoded blob, so the stealer logic and exfil URL never appear as source literals and the subprocess/network rules see nothing. The Python analogue of the npm install-hook-obfuscated-dropper. Convicts on dynamic-exec sink wrapping a binary-deobfuscation call."
+}

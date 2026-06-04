@@ -22,6 +22,8 @@
     "benign_npm_native_module",
     "malicious_pypi_setup_subprocess",
     "malicious_pypi_pth_import",
+    "malicious_pypi_obfuscated_exec",
+    "benign_pypi_version_exec",
     "benign_pypi_pure_python",
     "malicious_pypi_discord_webhook",
     "malicious_pypi_telegram_bot",
