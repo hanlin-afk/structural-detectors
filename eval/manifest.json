@@ -43,6 +43,8 @@
     "malicious_npm_metamask_drain",
     "malicious_npm_seed_phrase_grep",
     "benign_npm_ethers_sdk",
+    "malicious_npm_wallet_typosquat_corroborated",
+    "benign_npm_web3_family_name",
     "malicious_cursorrules_zero_width_unicode",
     "malicious_claude_md_curl_pipe_bash",
     "benign_cursorrules_normal",

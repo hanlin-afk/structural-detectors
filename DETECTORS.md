@@ -27,7 +27,7 @@ For the loop that produced these detectors — skill → synth → validate
 | `IDE-EXT-NATIVE-MESSAGING-EXFIL` | vscode-family extension | 5/5 (precision 1.0) | clean |
 | `NX-CONSOLE-2026-05` | vscode-family extension | 6/6 (precision 1.0, recall 1.0) | clean |
 | `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 12/12 (precision 1.0) | clean |
-| `NPM-PKG-WALLET-DRAIN` | npm-global, pnpm-global, yarn-global | 6/6 (precision 1.0) | clean |
+| `NPM-PKG-WALLET-DRAIN` | npm-global, pnpm-global, yarn-global | 8/8 (precision 1.0) | clean |
 | `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 8/8 (precision 1.0) | clean |
 | `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
 | `PYPI-PKG-REVERSE-SHELL` | pypi-global, pypi-user | 8/8 (precision 1.0) | clean |
@@ -265,6 +265,7 @@ Rabby, etc.) or hooks Node.js crypto-wallet operations.
 | `bip39-wordlist-bundled` | bundled BIP-39 wordlist outside a file path that names it as one. **Tightened post-baseline:** requires ≥80% match rate over a ≥200-word run (real BIP-39 wordlists hit ~100%; random English text hits ≤10%). Previous loose threshold FP'd on GitHub Copilot Chat / vscode-pull-request bundles. |
 | `private-key-or-keystore-keyword-with-fetch` | source mentions `private key`, `keystore`, `eth_signTransaction`, or `solana_signTransaction` AND outbound fetch in the same file |
 | `metamask-vault-decrypt` | source references `vault`, `pbkdf2`, `aes-256-cbc`, and references one of the wallet-extension storage paths |
+| `wallet-package-name-camouflage` | manifest name within Levenshtein 1–2 of a wallet/web3 package (`metamask`, `phantom`, `ethers`, `web3`, …) **AND** the code carries wallet-semantic context (seed/wallet keyword, ext-id, `chrome.storage`, signing hook, or `window.ethereum`/`solana`). **Corroboration required post-baseline:** convicting on the name alone false-positived on real same-family packages (`web5`, `web2`, `web3x`, `ether`, `fantom`); those now stay benign. |
 
 **Wallet ID coverage:** ~34 named extensions across Ethereum/EVM,
 Solana, Cosmos, Tron, Aptos, Sui, Starknet, Cardano, Polkadot, plus
@@ -281,8 +282,11 @@ list refresh.
 **Iteration history:** baseline (clean on first synth, 6/6) +
 hand-tightening of `bip39-wordlist-bundled` after real-world FP on
 GitHub Copilot Chat + hand-extension of the wallet ID list to ~34
-entries with a generic-id heuristic. Two journal anti-patterns
-documented in METHODOLOGY.md: in-place edits + SHA mismatch.
+entries with a generic-id heuristic + corroboration gate on
+`wallet-package-name-camouflage` after an FP audit found it convicting
+real same-family names (`web5`, `fantom`, `ether`) on the manifest name
+alone. Two journal anti-patterns documented in METHODOLOGY.md: in-place
+edits + SHA mismatch.
 
 ---
 
