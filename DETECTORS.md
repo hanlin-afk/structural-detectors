@@ -52,16 +52,20 @@ rules from a remotely-fetched JSON manifest, or that pair MV3 +
 | Rule id | Signal |
 |---|---|
 | `cookies-getall-with-external-fetch` | `chrome.cookies.getAll(` + outbound `fetch`/XHR to an absolute non-extension URL in the same script |
-| `eval-or-new-function-in-mv3` | MV3 + `eval(<arg>)` / `new Function(<arg>)` whose argument is NOT the canonical webpack `globalThis` polyfill literal |
+| `eval-or-new-function-in-mv3` | MV3 + `eval(<arg>)` / `new Function(<arg>)` whose argument is NOT the canonical webpack `globalThis` polyfill literal, NOT a no-arg call, and NOT an empty/whitespace-only literal (`new Function("")` — a no-op CSP feature-detection probe) |
 | `dnr-rules-from-remote-json` | `declarativeNetRequest.updateDynamicRules(` fed from a `fetch(...).then(r => r.json())` chain |
 | `clipboard-read-with-fetch` | `navigator.clipboard.readText(` + outbound `fetch` in the same script |
 | `update-url-off-marketplace` | Manifest `update_url` not on Chrome Web Store / Edge / Firefox AMO |
 
-**Iteration history (3 attempts in journal):** baseline →
+**Iteration history (4 attempts in journal):** baseline →
 manifest-precondition tightening → argument-level inspection (drops
-webpack `globalThis` polyfill from the eval rule).
+webpack `globalThis` polyfill from the eval rule) → empty-literal
+exemption (drops the `new Function("")` CSP feature-detection probe).
 
-**Real-world finding:** LastPass for Safari clears cleanly after v3.
+**Real-world finding:** LastPass for Safari v4.153.1 shipped a
+`try { new Function(""); } catch {…}` capability probe that a host scan
+flagged; the empty-literal exemption clears it. Verified `hits=0` on a
+real install.
 
 ---
 

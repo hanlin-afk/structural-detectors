@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Vault Password Manager",
+  "version": "4.153.1",
+  "permissions": ["cookies", "storage", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background-redux-new.js" }
+}

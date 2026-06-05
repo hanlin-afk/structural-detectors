@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "BROWSER-MV3-COOKIE-STEALER",
+  "note": "Regression guard for a real false positive found by host scan: LastPass for Safari v4.153.1 ships `try { return new Function(''), true } catch {…}` as a CSP feature-detection probe. It holds cookies + <all_urls> permissions (the exact preconditions of eval-or-new-function-in-mv3) but the Function body is EMPTY (a no-op) and it does not POST cookies off-host. Must be BENIGN. An empty literal carries no payload; real payloads are non-empty literals or variables, both still flagged."
+}
