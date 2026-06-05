@@ -7,6 +7,7 @@
     "benign_bundled_dev_tool",
     "benign_webpack_globalthis_polyfill",
     "benign_password_manager_mv3_polyfill",
+    "benign_lastpass_eval_feature_detect",
     "benign_tab_manager_mv3",
     "malicious_history_exfil_mv3",
     "malicious_bookmarks_exfil_mv3",
