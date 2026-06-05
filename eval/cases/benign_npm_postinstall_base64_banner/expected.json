@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "Benign FP guard: a postinstall hook that base64-decodes a static banner string and prints it. Has a deobfuscation signal (Buffer.from base64) but NO dynamic code execution, so install-hook-obfuscated-dropper must NOT fire. Guards the decode+exec conjunction against decode-alone false positives."
+}

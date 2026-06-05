@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "install-hook-obfuscated-dropper",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "RAT loader shape (utils-terminal/logger-active campaign): preinstall hook hex-decodes an embedded blob with Buffer.from(x,'hex').toString() and runs it through eval. C2 hosts and HF exfil endpoint live inside the decoded stage-2, never as source literals."
+}

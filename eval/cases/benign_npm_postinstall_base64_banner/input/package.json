@@ -1,0 +1,8 @@
+{
+  "name": "cool-cli",
+  "version": "2.4.0",
+  "description": "A CLI that prints a welcome banner after install",
+  "scripts": {
+    "postinstall": "node ./postinstall.js"
+  }
+}

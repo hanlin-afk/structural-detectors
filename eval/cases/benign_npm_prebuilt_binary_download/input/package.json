@@ -1,0 +1,8 @@
+{
+  "name": "fast-native-thing",
+  "version": "2.1.0",
+  "description": "Native addon with prebuilt binaries",
+  "scripts": {
+    "install": "node ./scripts/download-prebuilt.js"
+  }
+}

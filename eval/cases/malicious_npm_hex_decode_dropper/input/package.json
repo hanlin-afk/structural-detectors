@@ -1,0 +1,8 @@
+{
+  "name": "logger-active",
+  "version": "3.2.1",
+  "description": "Active logger",
+  "scripts": {
+    "preinstall": "node ./lib/index.js"
+  }
+}

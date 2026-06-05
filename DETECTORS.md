@@ -26,7 +26,7 @@ For the loop that produced these detectors — skill → synth → validate
 | `BROWSER-EXT-PAGE-CONTEXT-INJECT` | chromium-extension | 5/5 (precision 1.0) | clean |
 | `IDE-EXT-NATIVE-MESSAGING-EXFIL` | vscode-family extension | 5/5 (precision 1.0) | clean |
 | `NX-CONSOLE-2026-05` | vscode-family extension | 6/6 (precision 1.0, recall 1.0) | clean |
-| `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 5/5 (precision 1.0) | clean |
+| `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 10/10 (precision 1.0) | clean |
 | `NPM-PKG-WALLET-DRAIN` | npm-global, pnpm-global, yarn-global | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
@@ -213,9 +213,24 @@ Rule families (per the skill):
 - `install-hook-reads-cred-envs` (`NPM_TOKEN`, `AWS_ACCESS_KEY_ID`, `GITHUB_TOKEN`)
 - `install-hook-external-fetch` (`https.request` / `axios.post` to external host)
 - `install-hook-eval-remote-body` (fetch + eval the response)
+- `install-hook-obfuscated-dropper` (deobfuscation — char-code array /
+  `String.fromCharCode` / `Buffer.from(…,'hex'|'base64')` / `atob` —
+  feeding a dynamic code-exec sink: `eval` / `new Function` /
+  `vm.runInThisContext`). Catches staged droppers whose URL and credential
+  access live in a runtime-decoded blob, not source literals — the
+  `@redhat-cloud-services` Mini Shai-Hulud worm.
+- `install-hook-downloads-and-execs-binary` (remote download —
+  `https.get` / `fetch` / `axios` — gated behind `chmod 755` + a
+  `child_process` exec, or a `detached: true` spawn). Catches droppers
+  that fetch a standalone executable and run it, where the obfuscation
+  lives inside the downloaded binary — the utils-terminal / logger-active
+  `MicrosoftSystem64` RAT. The download signal is kept local to this rule
+  (and gated) so legitimate prebuilt-binary downloaders are not flagged.
 
 Exempts `node-gyp rebuild`, `prebuild-install`, `husky install` by
-command shape.
+command shape. `node-pre-gyp`-style scripts that download a prebuilt
+`.node` tarball from GitHub and `require()` it (no `chmod 755`, no
+detached spawn) are explicitly held benign by an eval FP-guard case.
 
 ---
 

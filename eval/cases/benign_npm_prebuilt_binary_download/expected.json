@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "FP guard for install-hook-downloads-and-execs-binary: a legitimate node-pre-gyp/prebuild-install-style script that downloads a prebuilt .node addon tarball from a hardcoded GitHub releases URL, extracts it via execFileSync('tar'), and require()s the native module. It has download + a child_process exec (tar), but NO chmod-to-executable and NO detached spawn of the downloaded file, so the dropper rule must NOT fire. This is the dominant legitimate shape the rule must not break."
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@redhat-cloud-services/host-inventory-client",
+  "version": "5.0.4",
+  "description": "Host inventory client",
+  "scripts": {
+    "preinstall": "node ./scripts/setup_bun.js",
+    "test": "jest"
+  }
+}

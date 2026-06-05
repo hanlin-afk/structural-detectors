@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "install-hook-obfuscated-dropper",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "Mini Shai-Hulud shape: preinstall hook decodes an embedded numeric char-code array via String.fromCharCode and executes the result with new Function. No literal URL or cred path appears in source, so the §2.2 literal rules miss it; the dropper signature (deobfuscation + dynamic code exec) is the only static signal."
+}
