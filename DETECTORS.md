@@ -19,7 +19,7 @@ For the loop that produced these detectors — skill → synth → validate
 
 | Incident ID | Surface family | Eval corpus | Last journal status |
 |---|---|---|---|
-| `BROWSER-MV3-COOKIE-STEALER` | chromium-extension, safari-webext | 5/5 (precision 1.0) | clean |
+| `BROWSER-MV3-COOKIE-STEALER` | chromium-extension, safari-webext | 6/6 (precision 1.0) | clean |
 | `BROWSER-LOCAL-DATA-EXFIL` | chromium-extension, safari-webext | 6/6 (precision 1.0) | clean |
 | `BROWSER-EXT-WEBHOOK-EXFIL` | chromium-extension, safari-webext | 5/5 (precision 1.0) | clean |
 | `BROWSER-EXT-OAUTH-PHISH` | chromium-extension | 5/5 (precision 1.0) | clean |
