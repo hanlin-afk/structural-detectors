@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "wallet-package-name-camouflage",
+  "incident_id": "NPM-PKG-WALLET-DRAIN",
+  "note": "A package named `metmask` (Levenshtein 1 from `metamask`) that also references wallet-recovery concepts (`mnemonic seed phrase`). The name is a typosquat AND the code carries wallet-semantic context, so the camouflage rule convicts. Distinguishes a real wallet typosquat from a benign same-family name."
+}

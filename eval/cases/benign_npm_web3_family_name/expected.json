@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-wallet-drain-signal",
+  "incident_id": "NPM-PKG-WALLET-DRAIN",
+  "note": "Regression guard for a real FP class: `web5` (a real Block/TBD package) sits Levenshtein 1 from `web3` but is a different web-family name, not a typosquat. It has inert utility code and even a benign build postinstall, but NO wallet-semantic context (no seed/wallet keyword, ext-id, chrome.storage, or signing hook), so wallet-package-name-camouflage must NOT fire. Same shape clears `web2`, `web3x`, `ether`, `fantom`."
+}
