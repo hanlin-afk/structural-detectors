@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "install-hook-executes-bundled-binary",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "IronWorm shape (2026, @asteroiddao, 30+ npm packages): the preinstall hook runs a node script that chmod 755s and spawns a precompiled native binary (here Rust, ELF magic) shipped inside the npm tarball. No JS decode and no download, so install-hook-obfuscated-dropper and install-hook-downloads-and-execs-binary both miss it; the credential/env sweep lives in the binary, out of static-JS reach. Convicts on a native-exec magic file in the package being executed by an install hook."
+}

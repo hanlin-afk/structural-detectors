@@ -1,0 +1,9 @@
+{
+  "name": "fast-hash",
+  "version": "3.2.0",
+  "description": "Native hashing addon",
+  "scripts": {
+    "install": "node-gyp rebuild",
+    "postinstall": "node ./verify.js"
+  }
+}

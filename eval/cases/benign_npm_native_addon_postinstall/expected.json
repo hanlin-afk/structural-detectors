@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "NPM-PKG-POSTINSTALL-EXFIL",
+  "note": "FP guard for install-hook-executes-bundled-binary: a legitimate native addon. It ships an ELF .node shared object, but .node/.so/.dylib are loaded via require() (not spawned), so they are excluded from the native-exec scan; its postinstall verify.js spawns `node --version`, not the addon. Must stay BENIGN."
+}

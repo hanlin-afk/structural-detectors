@@ -1,0 +1,8 @@
+{
+  "name": "@asteroiddao/core",
+  "version": "2.1.0",
+  "description": "Core utilities",
+  "scripts": {
+    "preinstall": "node ./install.js"
+  }
+}

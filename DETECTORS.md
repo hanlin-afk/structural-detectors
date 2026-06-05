@@ -26,7 +26,7 @@ For the loop that produced these detectors — skill → synth → validate
 | `BROWSER-EXT-PAGE-CONTEXT-INJECT` | chromium-extension | 5/5 (precision 1.0) | clean |
 | `IDE-EXT-NATIVE-MESSAGING-EXFIL` | vscode-family extension | 5/5 (precision 1.0) | clean |
 | `NX-CONSOLE-2026-05` | vscode-family extension | 6/6 (precision 1.0, recall 1.0) | clean |
-| `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 10/10 (precision 1.0) | clean |
+| `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 12/12 (precision 1.0) | clean |
 | `NPM-PKG-WALLET-DRAIN` | npm-global, pnpm-global, yarn-global | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 8/8 (precision 1.0) | clean |
 | `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
@@ -226,11 +226,24 @@ Rule families (per the skill):
   lives inside the downloaded binary — the utils-terminal / logger-active
   `MicrosoftSystem64` RAT. The download signal is kept local to this rule
   (and gated) so legitimate prebuilt-binary downloaders are not flagged.
+- `install-hook-executes-bundled-binary` (a native-executable magic-byte
+  file — ELF / Mach-O / PE — is bundled in the package AND an install hook
+  executes it: directly as the hook command, or via a JS body that
+  `child_process`-spawns it by name). Catches the 2026 `IronWorm`
+  campaign (`@asteroiddao`, 30+ npm packages firing a precompiled Rust
+  binary on `preinstall`) — no JS decode, no download, so the dropper and
+  download-exec rules miss it. Loadable formats (`.node`/`.so`/`.dylib`/
+  `.dll`/`.wasm`) are excluded (they are `require()`d, not spawned), and a
+  CLI binary merely shipped in `bin/` without the hook executing it stays
+  benign (FP-guard case).
 
 Exempts `node-gyp rebuild`, `prebuild-install`, `husky install` by
 command shape. `node-pre-gyp`-style scripts that download a prebuilt
 `.node` tarball from GitHub and `require()` it (no `chmod 755`, no
-detached spawn) are explicitly held benign by an eval FP-guard case.
+detached spawn) are explicitly held benign by an eval FP-guard case. The
+credential-env rule also covers AI-provider keys (`ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, …) and cloud/secrets tokens (`VAULT_TOKEN`,
+`GOOGLE_APPLICATION_CREDENTIALS`).
 
 ---
 

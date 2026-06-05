@@ -24,6 +24,8 @@
     "benign_npm_postinstall_base64_banner",
     "malicious_npm_download_exec_binary",
     "benign_npm_prebuilt_binary_download",
+    "malicious_npm_bundled_binary_exec",
+    "benign_npm_native_addon_postinstall",
     "benign_npm_native_module",
     "malicious_pypi_setup_subprocess",
     "malicious_pypi_pth_import",
