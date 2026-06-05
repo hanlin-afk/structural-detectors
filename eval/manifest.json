@@ -35,6 +35,8 @@
     "malicious_pypi_dev_tcp_shell",
     "malicious_pypi_nc_shell_exec",
     "malicious_pypi_python_socket_pty",
+    "malicious_pypi_socket_dup2_shell",
+    "benign_pypi_socket_server",
     "malicious_npm_metamask_drain",
     "malicious_npm_seed_phrase_grep",
     "benign_npm_ethers_sdk",
