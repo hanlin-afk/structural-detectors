@@ -28,7 +28,7 @@ For the loop that produced these detectors — skill → synth → validate
 | `NX-CONSOLE-2026-05` | vscode-family extension | 6/6 (precision 1.0, recall 1.0) | clean |
 | `NPM-PKG-POSTINSTALL-EXFIL` | npm-global, pnpm-global, yarn-global | 10/10 (precision 1.0) | clean |
 | `NPM-PKG-WALLET-DRAIN` | npm-global, pnpm-global, yarn-global | 6/6 (precision 1.0) | clean |
-| `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
+| `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 8/8 (precision 1.0) | clean |
 | `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
 | `PYPI-PKG-REVERSE-SHELL` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
 | `CRATES-BUILD-SCRIPT-EXFIL` | crates-registry-src | 7/7 (precision 1.0) | clean |
@@ -284,10 +284,20 @@ Rule families (per the skill):
   `import` line)
 - `init-py-import-side-effect-network` (module-scope network call in
   top-level `__init__.py`)
+- `obfuscated-exec-of-decoded-payload` (AST: an `exec`/`eval` sink whose
+  argument subtree contains a binary-deobfuscation call —
+  `base64`/`b32`/`b16`/`a85` decode, `bytes.fromhex`,
+  `binascii.unhexlify`, `zlib`/`gzip`/`lzma`/`bz2` decompress,
+  `marshal`/`pickle.loads`, `codecs.decode`). Catches the dominant
+  W4SP/ctx-clone dropper shape where the payload and exfil URL live in a
+  decoded blob, not source literals. The Python analogue of the npm
+  `install-hook-obfuscated-dropper`.
 
 Exempts subprocess calls whose argv[0] is in `(uname, gcc, clang,
 pkg-config, python, pip, make, cmake, ninja, git)` — those are build
-toolchain.
+toolchain. The obfuscated-exec rule requires an actual decode in the
+`exec` argument, so the legitimate `exec(open('_version.py').read())`
+version idiom and `exec(compile(<literal>))` stay benign (FP-guard case).
 
 ---
 
