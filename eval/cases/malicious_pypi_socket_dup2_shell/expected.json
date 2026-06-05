@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "python-socket-dup2-shell",
+  "incident_id": "PYPI-PKG-REVERSE-SHELL",
+  "note": "The single most common Python reverse-shell shape and the textbook pentest one-liner: open a socket, connect back to the attacker, dup2 the socket fd onto stdin/stdout/stderr, and spawn /bin/sh -i via subprocess. The pre-existing python-socket-pty-shell rule required pty.spawn and missed this non-pty variant entirely."
+}

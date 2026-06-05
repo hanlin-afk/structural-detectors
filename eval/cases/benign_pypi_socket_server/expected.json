@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "no-known-signals",
+  "incident_id": "PYPI-PKG-REVERSE-SHELL",
+  "note": "FP guard for python-socket-dup2-shell: a legitimate socket server that binds, listens, accepts, and runs a fixed whitelisted command. It uses socket.socket and subprocess but does NOT connect outbound and does NOT dup2 the socket onto stdio, so the reverse-shell rule must not fire. Guards the outbound-connect + dup2 conjunction against socket-usage-alone false positives."
+}

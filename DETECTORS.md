@@ -30,7 +30,7 @@ For the loop that produced these detectors — skill → synth → validate
 | `NPM-PKG-WALLET-DRAIN` | npm-global, pnpm-global, yarn-global | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-SETUP-OR-PTH-HOOK` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
 | `PYPI-PKG-WEBHOOK-EXFIL` | pypi-global, pypi-user | 5/5 (precision 1.0) | clean |
-| `PYPI-PKG-REVERSE-SHELL` | pypi-global, pypi-user | 6/6 (precision 1.0) | clean |
+| `PYPI-PKG-REVERSE-SHELL` | pypi-global, pypi-user | 8/8 (precision 1.0) | clean |
 | `CRATES-BUILD-SCRIPT-EXFIL` | crates-registry-src | 7/7 (precision 1.0) | clean |
 | `AI-CONFIG-PROMPT-INJECTION` | ai-config | 6/6 (precision 1.0) | clean |
 
@@ -302,11 +302,11 @@ recognises on sight.
 |---|---|
 | `bash-i-dev-tcp` | `bash -i >& /dev/tcp/<host>/<port>` or `bash -i >& /dev/udp/...` literal in `setup.py` / `__init__.py` / `*.pth`-loaded module |
 | `nc-shell-exec` | `nc -e /bin/sh`, `nc -c /bin/bash`, `ncat --exec` literal |
-| `python-socket-pty` | `socket.socket(...);...;os.dup2(...);pty.spawn("/bin/sh")` shape — the canonical Python-only reverse shell |
+| `python-socket-pty-shell` | `socket.socket(...);...;os.dup2(...);pty.spawn("/bin/sh")` shape — the canonical Python-only reverse shell |
+| `python-socket-dup2-shell` | the non-pty variant: `socket.socket` + outbound `.connect` + `os.dup2(s.fileno(), …)` onto stdio + a `/bin/sh`/`bash` spawn via `subprocess`/`os`. The most common Python reverse shell; the `pty` rule above missed it. The outbound-`connect` requirement separates it from bind/listen servers and `/dev/null` daemonization (FP-guard case) |
 | `powershell-encoded-revshell` | PowerShell `-EncodedCommand` with base64 payload that decodes to a `TcpClient`/`PSRunspace` reverse shell |
 
-This detector is shorter than its siblings (106 LOC) because the
-patterns are highly specific.
+This detector stays compact because the patterns are highly specific.
 
 ---
 
