@@ -1,0 +1,6 @@
+{
+  "verdict": "MALICIOUS",
+  "rule_hint": "build-rs-executes-dropped-file",
+  "incident_id": "CRATES-BUILD-SCRIPT-EXFIL",
+  "note": "Staged-dropper build.rs: include_bytes! an embedded base64 blob, decode it, write it to a world-writable temp path, chmod 755, and spawn it. Rust has no eval, so the real payload (exfil URL, cred reads) lives in the dropped binary and the http/xor/shell rules see nothing. The Crates analogue of the npm install-hook-downloads-and-execs-binary / obfuscated-dropper. Convicts on execute-from-temp-dir (also corroborated by wrote+chmod and embedded-decode)."
+}

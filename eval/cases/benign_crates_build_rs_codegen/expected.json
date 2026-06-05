@@ -1,0 +1,6 @@
+{
+  "verdict": "BENIGN",
+  "rule_hint": "build-rs-toolchain-only",
+  "incident_id": "CRATES-BUILD-SCRIPT-EXFIL",
+  "note": "FP guard for build-rs-executes-dropped-file: legitimate codegen that writes a generated .rs file into OUT_DIR and compiles it with rustc. It writes a file and spawns a process, but the spawn target is the rustc toolchain binary (allowlisted) and nothing is executed out of a temp dir, so the dropped-file rule must NOT fire."
+}
